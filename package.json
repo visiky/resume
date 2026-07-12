@@ -49,7 +49,7 @@
     "typescript": "^4.2.3"
   },
   "scripts": {
-    "start": "cross-env NODE_DEV=development gatsby clean && gatsby develop",
+    "start": "cross-env NODE_DEV=development gatsby clean && mkdir -p .cache public && gatsby develop",
     "build": "gatsby build --prefix-paths",
     "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,md}\"",
     "clean": "gatsby clean",
