@@ -1,4 +1,29 @@
+export type TemplateId = 'template1' | 'template2' | 'template3';
+export type SectionColumn = 'sidebar' | 'main';
+
+export type CustomEntry = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  period?: string;
+  content: string;
+  url?: string;
+};
+
+export type CustomSection = {
+  id: string;
+  title: string;
+  type: 'text' | 'list';
+  hidden?: boolean;
+  items: CustomEntry[];
+};
+
 export type ResumeConfig = {
+  schemaVersion?: number;
+  sectionOrder?: string[];
+  sectionColumns?: Record<string, SectionColumn>;
+  hiddenSections?: string[];
+  customSections?: CustomSection[];
   avatar?: {
     src?: string;
     shape?: string;
@@ -25,18 +50,21 @@ export type ResumeConfig = {
     aboutme?: string;
   };
   educationList?: Array<{
+    id?: string;
     edu_time: [string | undefined, string | number];
     school: string;
     major?: string;
     academic_degree?: string;
   }>;
   workExpList?: Array<{
+    id?: string;
     company_name: string;
     department_name: string;
     work_time?: [string | undefined, string | number];
     work_desc: string;
   }>;
   projectList?: Array<{
+    id?: string;
     project_name: string;
     project_role: string;
     project_desc?: string;
@@ -44,15 +72,18 @@ export type ResumeConfig = {
     project_time?: string;
   }>;
   skillList?: Array<{
+    id?: string;
     skill_name?: string;
     skill_level?: number;
     skill_desc?: string;
   }>;
   awardList?: Array<{
+    id?: string;
     award_info: string;
     award_time?: string;
   }>;
   workList?: Array<{
+    id?: string;
     work_name?: string;
     work_desc?: string;
     visit_link?: string;

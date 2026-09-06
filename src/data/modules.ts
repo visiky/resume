@@ -28,6 +28,8 @@ export type FieldSchema = {
   min?: number;
   max?: number;
   step?: number;
+  required?: boolean;
+  defaultValue?: string | number | boolean;
 };
 
 export const MODULE_META: Array<{
@@ -66,7 +68,7 @@ export const MODULE_FIELDS: Record<ModuleKey, FieldSchema[]> = {
     },
   ],
   profile: [
-    { type: 'input', attributeId: 'name', displayName: '姓名' },
+    { type: 'input', attributeId: 'name', displayName: '姓名', required: true, defaultValue: '' },
     { type: 'input', attributeId: 'mobile', displayName: '手机号码' },
     { type: 'input', attributeId: 'email', displayName: '邮箱' },
     { type: 'input', attributeId: 'github', displayName: 'Github' },

@@ -6,6 +6,7 @@ npm-debug.log*
 coverage
 node_modules
 .npm
+.pnpm-store/
 .DS_Store
 .vscode
 .idea

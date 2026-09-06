@@ -1,0 +1,59 @@
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { fieldText, safeHref } from '@/lib/resume-model';
+
+type Props = {
+  value: unknown;
+  label: string;
+  editing?: boolean;
+  multiline?: boolean;
+  minRows?: number;
+  className?: string;
+  linkKind?: string;
+  onChange: (value: string) => void;
+};
+
+export function InlineField({ value, label, editing, multiline, minRows = 3, className = '', linkKind, onChange }: Props) {
+  const text = fieldText(value);
+  const [active, setActive] = useState(false);
+  const [draft, setDraft] = useState(text);
+  const done = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const finish = (cancel = false) => {
+    if (done.current) return;
+    done.current = true;
+    if (!cancel && draft !== text) onChange(draft);
+    setActive(false);
+  };
+  const keyboard = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape' || (!multiline && event.key === 'Enter')) {
+      event.preventDefault();
+      event.stopPropagation();
+      finish(event.key === 'Escape');
+      requestAnimationFrame(() => trigger.current?.focus());
+    }
+  };
+  if (!editing) {
+    if (!text.trim()) return null;
+    const href = linkKind ? safeHref(text, linkKind) : undefined;
+    return href ? <a className={`resume-field ${className}`} href={href} target={linkKind === 'url' ? '_blank' : undefined} rel="noreferrer">{text}</a>
+      : <span className={`resume-field ${className}`}>{text}</span>;
+  }
+  if (active) {
+    const props = {
+      'aria-label': label, value: draft, autoFocus: true,
+      onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => e.target.select(),
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value),
+      onBlur: () => finish(), onKeyDown: keyboard,
+      className: `inline-input ${className}`,
+    };
+    return <span className={`inline-active ${className}`}>
+      {multiline ? <textarea {...props} rows={Math.min(14, Math.max(minRows, draft.split('\n').length))} /> : <input {...props} />}
+      <span className="print-only resume-field">{draft}</span>
+    </span>;
+  }
+  return <button ref={trigger} type="button" className={`inline-field resume-field ${className} ${text.trim() ? '' : 'is-empty'}`}
+    aria-label={`编辑${label}`} onClick={() => { done.current = false; setDraft(text); setActive(true); }}>
+    {text.trim() ? text : label}
+  </button>;
+}

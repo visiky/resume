@@ -21,4 +21,20 @@ describe('normalizeLoadedData', () => {
     });
     expect(result.theme?.tagColor).toBe('#8bc34a');
   });
+
+  it('converts legacy rgba theme colors to color-input compatible hex', () => {
+    const result = normalizeLoadedData({
+      profile: { name: 'A' },
+      theme: {
+        color: 'rgba(139, 55, 197, 1)',
+        tagColor: 'rgba(48, 191, 120, 1)',
+      },
+    });
+    expect(result.theme).toEqual({ color: '#8b37c5', tagColor: '#30bf78' });
+  });
+
+  it('rejects unsafe or out-of-range theme colors', () => {
+    expect(normalizeLoadedData({ profile: { name: 'A' }, theme: { color: 'url(javascript:1)' } }).theme).toBeUndefined();
+    expect(normalizeLoadedData({ profile: { name: 'A' }, theme: { color: 'rgb(300, 0, 0)' } }).theme).toBeUndefined();
+  });
 });

@@ -14,6 +14,7 @@ export async function buildShareUrl(payload: string): Promise<string> {
   const compressed = await compressShare(payload);
   const url = new URL(window.location.href);
   url.searchParams.set('data', compressed);
+  url.searchParams.set('mode', 'read');
   url.searchParams.delete('lang');
   url.searchParams.delete('template');
   return url.toString();

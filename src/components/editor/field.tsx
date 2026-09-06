@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { fieldText, parseRange } from '@/lib/resume-model';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,29 +15,28 @@ type Props = {
   onChange: (value: unknown) => void;
 };
 
-function asTimeString(value: unknown): string {
-  if (Array.isArray(value)) {
-    return value.filter(v => v != null && v !== '').join(' - ');
-  }
-  if (value == null) return '';
-  return String(value);
-}
-
-function parseTimeString(raw: string): [string, string] | string {
-  const parts = raw.split(/\s*[-~～]\s*/).map(s => s.trim());
-  if (parts.length >= 2) return [parts[0], parts[1]];
-  return raw;
+function RangeInput({ id, value, onChange }: { id: string; value: unknown; onChange: (value: unknown) => void }) {
+  const text = fieldText(value);
+  const [draft, setDraft] = useState(text);
+  useEffect(() => setDraft(text), [text]);
+  return <Input id={id} value={draft} placeholder="2020.01 ~ 至今" onChange={e => setDraft(e.target.value)}
+    onBlur={() => { if (draft !== text) onChange(parseRange(draft)); }}
+    onKeyDown={e => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setDraft(text); } }} />;
 }
 
 export function Field({ field, value, onChange }: Props) {
   const [imageError, setImageError] = useState<string | null>(null);
-  const id = field.attributeId;
-  const isRange = id === 'edu_time' || id === 'work_time';
+  const id = useId();
+  const isRange = field.attributeId === 'edu_time' || field.attributeId === 'work_time';
 
   const onImageSelect = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setImageError('请选择图片文件');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setImageError('请选择小于 2 MB 的图片');
       return;
     }
 
@@ -119,20 +119,19 @@ export function Field({ field, value, onChange }: Props) {
           {imageError && (
             <p className="text-xs text-destructive">{imageError}</p>
           )}
-          <p className="text-xs text-muted-foreground">
-            图片会以内嵌数据保存在当前配置中，不会上传到服务器。
-          </p>
         </div>
       )}
-      {field.type === 'input' && (
+      {field.type === 'input' && isRange && <RangeInput id={id} value={value} onChange={onChange} />}
+      {field.type === 'input' && !isRange && (
         <Input
           id={id}
-          value={isRange ? asTimeString(value) : String(value ?? '')}
+          value={String(value ?? field.defaultValue ?? '')}
+          required={field.required}
           placeholder={
             field.placeholder ?? (isRange ? '2020.01 - 2022.06 或 至今' : undefined)
           }
           onChange={e =>
-            onChange(isRange ? parseTimeString(e.target.value) : e.target.value)
+            onChange(e.target.value)
           }
         />
       )}

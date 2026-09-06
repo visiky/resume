@@ -1,114 +1,122 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 import { ActionBar } from '@/components/editor/action-bar';
-import { Footer } from '@/components/layout/footer';
+import { EditorSidebar } from '@/components/editor/editor-sheet';
 import { Header } from '@/components/layout/header';
-import { Template3 } from '@/components/Resume/Template3';
-import { Button } from '@/components/ui/button';
+import { Resume } from '@/components/Resume';
+import { templateName } from '@/data/templates';
 import { Toaster } from '@/components/ui/sonner';
 import { DEFAULT_RESUME } from '@/data/default-resume';
 import { getDevice } from '@/lib/device';
-import { getWindowQuery, setQueryParam } from '@/lib/query';
+import { getWindowQuery, setQueryParam, type ResumeMode } from '@/lib/query';
 import { loadResume } from '@/lib/load-resume';
 import { normalizeLoadedData } from '@/lib/normalize';
 import { decompressShare } from '@/lib/share';
-import {
-  DEFAULT_THEME,
-  type ResumeConfig,
-  type ThemeConfig,
-} from '@/types/resume';
+import { readDraft, saveDraft } from '@/lib/draft';
+import type { ConfigUpdate } from '@/lib/resume-model';
+import { DEFAULT_THEME, type ResumeConfig, type ThemeConfig } from '@/types/resume';
 
 export function App() {
   const query = useMemo(() => getWindowQuery(), []);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [config, setConfig] = useState<ResumeConfig>();
   const [theme, setTheme] = useState<ThemeConfig>(DEFAULT_THEME);
   const [mode, setMode] = useState(query.mode);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [status, setStatus] = useState(query.data ? '分享简历' : '本地草稿');
+  const [selected, setSelected] = useState('');
+  const [panel, setPanel] = useState<'templates' | 'content' | 'design'>('templates');
+  const [mobile, setMobile] = useState(() => getDevice() === 'mobile' || window.innerWidth < 768);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1180);
+  const editing = mode === 'edit' && !mobile;
+
+  useEffect(() => {
+    const commitBeforePrint = () => flushSync(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    window.addEventListener('beforeprint', commitBeforePrint);
+    return () => window.removeEventListener('beforeprint', commitBeforePrint);
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)');
+    const change = () => setMobile(media.matches || getDevice() === 'mobile');
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    loadResume(query, {
-      defaultResume: DEFAULT_RESUME,
-      decompress: decompressShare,
-    })
-      .then(result => {
-        if (cancelled) return;
-        setConfig(result.config);
-        if (result.theme) setTheme(result.theme);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setError('获取简历信息失败');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    async function initialize() {
+      try {
+        if (!query.data) {
+          try {
+            const draft = readDraft(window.localStorage);
+            if (draft) {
+              if (!cancelled) { setConfig(draft.config); setTheme(draft.theme ?? DEFAULT_THEME); setStatus('已恢复草稿'); }
+              return;
+            }
+          } catch {
+            if (!cancelled) toast.error('本地草稿无法读取，已载入示例；可导入 JSON 恢复');
+          }
+        }
+        const result = await loadResume(query, { defaultResume: DEFAULT_RESUME, decompress: decompressShare });
+        if (!cancelled) { setConfig(normalizeLoadedData(result.config).config); setTheme(result.theme ?? DEFAULT_THEME); }
+      } catch { if (!cancelled) setError(true); }
+      finally { if (!cancelled) setLoading(false); }
+    }
+    void initialize();
+    return () => { cancelled = true; };
   }, [query]);
 
   useEffect(() => {
-    if (getDevice() === 'mobile') {
-      toast('移动端只提供查看，在线制作请前往 PC 端');
-    }
+    // Reading a share never overwrites the visitor's local draft.
+    if (!dirty || !config) return;
+    try { saveDraft(window.localStorage, config, theme); setStatus('已自动保存'); }
+    catch { setStatus('保存失败，请导出 JSON'); }
+  }, [config, theme, dirty]);
+
+  const markChanged = useCallback(() => {
+    setQueryParam('data', undefined);
+    setDirty(true);
   }, []);
+  const onUpdate = useCallback<ConfigUpdate>(update => {
+    setConfig(current => current ? update(current) : current);
+    markChanged();
+  }, [markChanged]);
+  const onThemeChange = (next: ThemeConfig) => { setTheme(next); markChanged(); };
+  const replace = (raw: unknown) => {
+    const next = normalizeLoadedData(raw);
+    setConfig(next.config); setTheme(next.theme ?? DEFAULT_THEME); setSelected(''); setError(false);
+    markChanged();
+  };
+  const reset = () => {
+    if (window.confirm('恢复默认内容会替换当前简历和本地草稿，是否继续？')) replace(DEFAULT_RESUME);
+  };
+  const onModeChange = (next: ResumeMode) => { setMode(next); setQueryParam('mode', next); };
 
-  const onConfigChange = useCallback((next: ResumeConfig) => {
-    setConfig(next);
-  }, []);
-
-  const onImport = useCallback((raw: unknown) => {
-    const { config: nextConfig, theme: nextTheme } = normalizeLoadedData(raw);
-    setConfig(nextConfig);
-    if (nextTheme) setTheme(nextTheme);
-  }, []);
-
-  const onModeChange = useCallback((nextMode: typeof query.mode) => {
-    setMode(nextMode);
-    setQueryParam('mode', nextMode);
-  }, []);
-
-  const isEdit = mode === 'edit' && getDevice() !== 'mobile';
-
-  return (
-    <div className="min-h-screen bg-[#f5f5f5] pb-20">
-      <Toaster />
-      <Header mode={mode} onModeChange={onModeChange} />
-      {isEdit && (
-        <div className="no-print bg-amber-50 px-4 py-2 text-xs text-amber-900">
-          内容只在当前页面中处理，不会上传到服务器。刷新页面前请导出 JSON。
-        </div>
-      )}
-      <main className="page flex justify-center p-3 max-md:flex-col-reverse max-md:p-0 print:p-0">
-        {loading && (
-          <div className="py-20 text-sm text-muted-foreground">加载中…</div>
-        )}
-        {error && (
-          <div className="flex max-w-md flex-col items-start gap-3 p-6">
-            <p>{error}。请重新导入 JSON 文件或检查分享链接。</p>
-            <Button onClick={() => onModeChange('edit')}>
-              进入在线编辑
-            </Button>
-          </div>
-        )}
-        {config && !loading && !error && (
-          <>
-            <Template3 value={config} theme={theme} />
-            {isEdit && (
-              <ActionBar
-                config={config}
-                theme={theme}
-                onConfigChange={onConfigChange}
-                onThemeChange={setTheme}
-                onImport={onImport}
-              />
-            )}
-          </>
-        )}
+  return <div className={`app-shell ${editing ? 'editing-mode' : 'reading-mode'}`}>
+    <Toaster />
+    <Header mode={mode} onModeChange={onModeChange} mobile={mobile} status={status} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}>
+      {config && <ActionBar config={config} theme={theme} onImport={replace} onReset={reset} editing={editing} />}
+    </Header>
+    {loading && <main className="state-screen" role="status">加载中...</main>}
+    {error && <main className="state-screen"><h1>无法打开简历</h1><p>分享链接无效或内容已损坏。</p><button type="button" className="primary-button" onClick={() => { replace(DEFAULT_RESUME); onModeChange('edit'); }}>进入编辑</button></main>}
+    {config && !loading && !error && <div className={`workspace ${editing && sidebarOpen ? 'with-sidebar' : ''}`}>
+      {editing && sidebarOpen && <EditorSidebar config={config} theme={theme} selected={selected}
+        panel={panel} onPanelChange={next => { setPanel(next); if (next !== 'content') setSelected(''); }}
+        onSelect={setSelected} onUpdate={onUpdate} onThemeChange={onThemeChange} />}
+      <main className="canvas-stage" onMouseDown={event => {
+        if (event.target === event.currentTarget) setSelected('');
+      }} onKeyDown={event => {
+        if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) setSelected('');
+      }}>
+        <div className="canvas-meta no-print"><span>{templateName(config.template)}</span><span>A4 <span className="paper-dimensions">/ 210 × 297 mm</span></span></div>
+        <Resume value={config} theme={theme} editing={editing} onUpdate={onUpdate} selected={selected}
+          onSelect={editing ? id => { setSelected(id); setPanel('content'); } : undefined} />
       </main>
-      <Footer />
-    </div>
-  );
+    </div>}
+  </div>;
 }

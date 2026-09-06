@@ -1,133 +1,112 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
-import { Field } from '@/components/editor/field';
-import { ListModule } from '@/components/editor/list-module';
-import { MODULE_FIELDS, MODULE_META, moduleTitle } from '@/data/modules';
+import { useState } from 'react';
+import { Check, Eye, EyeOff, LayoutTemplate, Plus, SlidersHorizontal, TextCursorInput, Trash2, UserRound } from 'lucide-react';
+import { Field } from './field';
+import { SortableList } from './sortable-list';
+import { MODULE_FIELDS } from '@/data/modules';
+import { resolveTemplate, sectionColumn, TEMPLATES } from '@/data/templates';
+import { addEntry, entries, fieldText, isBuiltin, moveItem, newId, sectionFields, sectionHidden, sectionOrder, sectionTitle, setEntries, setSectionHidden, setSectionTitle, updateEntry, type ConfigUpdate } from '@/lib/resume-model';
 import type { ResumeConfig, ThemeConfig } from '@/types/resume';
 
 type Props = {
-  config: ResumeConfig;
-  theme: ThemeConfig;
-  onConfigChange: (next: ResumeConfig) => void;
-  onThemeChange: (next: ThemeConfig) => void;
+  config: ResumeConfig; theme: ThemeConfig; selected: string;
+  panel: 'templates' | 'content' | 'design';
+  onPanelChange: (panel: 'templates' | 'content' | 'design') => void;
+  onSelect: (id: string) => void; onUpdate: ConfigUpdate; onThemeChange: (theme: ThemeConfig) => void;
 };
-
-export function EditorSheet({
-  config,
-  theme,
-  onConfigChange,
-  onThemeChange,
-}: Props) {
-  return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button className="w-[106px]">编辑内容</Button>
-      </SheetTrigger>
-      <SheetContent
-        side="right"
-        className="w-[420px] overflow-y-auto sm:max-w-[420px]"
-      >
-        <SheetHeader>
-          <SheetTitle>编辑简历</SheetTitle>
-          <SheetDescription>
-            内容只保存在当前页面，刷新后会丢失，请及时导出 JSON。
-          </SheetDescription>
-        </SheetHeader>
-        <div className="space-y-4 px-4 pb-8">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="theme-color">主题色</Label>
-              <Input
-                id="theme-color"
-                type="color"
-                value={theme.color}
-                onChange={e =>
-                  onThemeChange({ ...theme, color: e.target.value })
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="theme-tag">标签色</Label>
-              <Input
-                id="theme-tag"
-                type="color"
-                value={theme.tagColor}
-                onChange={e =>
-                  onThemeChange({ ...theme, tagColor: e.target.value })
-                }
-              />
-            </div>
-          </div>
-          <Accordion type="multiple" className="w-full">
-            {MODULE_META.map(mod => (
-              <AccordionItem key={mod.key} value={mod.key}>
-                <AccordionTrigger>{moduleTitle(mod.key, config.titleNameMap)}</AccordionTrigger>
-                <AccordionContent>
-                  {mod.list ? (
-                    <ListModule
-                      moduleKey={mod.key}
-                      items={
-                        (config[mod.key] as Array<Record<string, unknown>>) ?? []
-                      }
-                      onChange={items =>
-                        onConfigChange({ ...config, [mod.key]: items })
-                      }
-                    />
-                  ) : (
-                    <div className="space-y-3">
-                      {MODULE_FIELDS[mod.key].map(field => {
-                        const group = (config[mod.key] ?? {}) as Record<
-                          string,
-                          unknown
-                        >;
-                        return (
-                          <Field
-                            key={field.attributeId}
-                            field={field}
-                            value={group[field.attributeId]}
-                            onChange={v => {
-                              const nextGroup = {
-                                ...group,
-                                [field.attributeId]: v,
-                              };
-                              if (
-                                mod.key === 'avatar' &&
-                                field.attributeId === 'src' &&
-                                v
-                              ) {
-                                nextGroup.hidden = false;
-                              }
-                              onConfigChange({
-                                ...config,
-                                [mod.key]: nextGroup,
-                              });
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+export function EditorSidebar({ config, theme, selected, panel: tab, onPanelChange: setTab, onSelect, onUpdate, onThemeChange }: Props) {
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState('');
+  const [type, setType] = useState<'text' | 'list'>('list');
+  const order = sectionOrder(config);
+  const current = config.customSections?.find(s => s.id === selected);
+  const single = selected === 'aboutme' || current?.type === 'text';
+  const removeSection = (id: string) => {
+    if (!window.confirm(`删除“${sectionTitle(config, id)}”及其内容？`)) return;
+    onUpdate(c => isBuiltin(id) ? setSectionHidden(setEntries(c, id, []), id, true)
+      : { ...c, customSections: c.customSections?.filter(s => s.id !== id), sectionOrder: sectionOrder(c).filter(key => key !== id) });
+    if (selected === id) onSelect('profile');
+  };
+  return <aside className="editor-sidebar no-print" aria-label="简历设置">
+    <div className="sidebar-tabs" role="tablist" aria-label="设置分类">
+      <button type="button" role="tab" aria-selected={tab === 'templates'} onClick={() => setTab('templates')}><LayoutTemplate size={15} />模板</button>
+      <button type="button" role="tab" aria-selected={tab === 'content'} onClick={() => setTab('content')}><TextCursorInput size={15} />内容</button>
+      <button type="button" role="tab" aria-selected={tab === 'design'} onClick={() => setTab('design')}><SlidersHorizontal size={15} />外观</button>
+    </div>
+    <div className="sidebar-scroll">
+      {tab === 'templates' ? <div className="sidebar-group templates-group">
+        <div className="group-heading"><h2>简历模板</h2><span className="template-count">03</span></div>
+        <div className="template-options">
+          {TEMPLATES.map(template => <button key={template.id} type="button"
+            className={`template-option ${resolveTemplate(config.template) === template.id ? 'active' : ''}`}
+            aria-label={`使用${template.name}`} aria-pressed={resolveTemplate(config.template) === template.id}
+            onClick={() => onUpdate(config => ({ ...config, template: template.id }))}>
+            <img src={`/templates/${template.id}.png`} alt={`${template.name}版式预览`} width={88} height={124} />
+            <span className="template-option-text"><span className="template-number">{template.label}</span><strong>{template.name}</strong></span>
+            {resolveTemplate(config.template) === template.id && <span className="template-check"><Check size={13} /></span>}
+          </button>)}
         </div>
-      </SheetContent>
-    </Sheet>
-  );
+      </div> : tab === 'design' ? <div className="sidebar-group">
+        <h2>页面样式</h2>
+        {([{ key: 'color', label: '主题色' }, { key: 'tagColor', label: '强调色' }] as const).map(({ key, label }) => <div className="color-setting" key={key}>
+          <label htmlFor={`theme-${key}`}>{label}</label>
+          <input type="color" id={`theme-${key}`} value={theme[key].length === 4 ? '#' + theme[key].slice(1).split('').map(x => x + x).join('') : theme[key]} onChange={e => onThemeChange({ ...theme, [key]: e.target.value })} />
+          <span>{theme[key]}</span>
+        </div>)}
+        <div className="theme-swatches">
+          {['#2f5785', '#16766b', '#333333', '#a23b50'].map(color => <button type="button" key={color} aria-label={`主题色 ${color}`} title={`主题色 ${color}`} style={{ background: color }} aria-pressed={theme.color === color} onClick={() => onThemeChange({ ...theme, color })} />)}
+        </div>
+        <h2>头像</h2>
+        <div className="field-stack">{MODULE_FIELDS.avatar.map(field => <Field key={field.attributeId} field={field}
+          value={config.avatar?.[field.attributeId as keyof NonNullable<ResumeConfig['avatar']>]}
+          onChange={v => onUpdate(c => ({ ...c, avatar: { ...c.avatar, [field.attributeId]: v, ...(field.attributeId === 'src' && v ? { hidden: false } : {}) } }))} />)}</div>
+      </div> : <>
+        <div className="sidebar-group structure-group">
+          <div className="group-heading"><h2>简历结构</h2><button type="button" className="icon-button" title="添加区块" aria-label="添加区块" onClick={() => setAdding(!adding)}><Plus size={16} /></button></div>
+          <button type="button" className={`profile-nav ${selected === 'profile' ? 'active' : ''}`} onClick={() => onSelect('profile')}><UserRound size={15} />个人信息</button>
+          <SortableList ids={order} enabled label={id => `侧栏${sectionTitle(config, id)}`} kind="nav-sortable"
+            onMove={(from, to) => onUpdate(c => { const all = sectionOrder(c); return { ...c, sectionOrder: moveItem(all, all.indexOf(from), all.indexOf(to)) }; })}>
+            {id => <div className={`section-nav ${selected === id ? 'active' : ''} ${sectionHidden(config, id) ? 'is-hidden' : ''}`}>
+              <button type="button" className="section-nav-label" onClick={() => onSelect(id)}>{sectionTitle(config, id)}</button>
+              <button type="button" className="icon-button" title={sectionHidden(config, id) ? '显示区块' : '隐藏区块'} aria-label={`${sectionHidden(config, id) ? '显示' : '隐藏'}${sectionTitle(config, id)}`}
+                onClick={() => onUpdate(c => setSectionHidden(c, id, !sectionHidden(c, id)))}>{sectionHidden(config, id) ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+              <button type="button" className="icon-button danger" title="删除区块" aria-label={`删除${sectionTitle(config, id)}`} onClick={() => removeSection(id)}><Trash2 size={14} /></button>
+            </div>}
+          </SortableList>
+          {adding && <form className="add-section-form" onSubmit={e => {
+            e.preventDefault();
+            if (!title.trim()) return;
+            const id = `custom-${newId()}`;
+            const itemId = newId();
+            onUpdate(c => ({ ...c, customSections: [...(c.customSections ?? []), { id, title: title.trim(), type, items: [{ id: itemId, title: '', content: '' }] }], sectionOrder: [...sectionOrder(c), id] }));
+            onSelect(id); setAdding(false); setTitle('');
+          }}>
+            <label htmlFor="new-section-title">区块名称</label><input id="new-section-title" value={title} onChange={e => setTitle(e.target.value)} required autoFocus />
+            <label htmlFor="new-section-type">内容类型</label><select id="new-section-type" value={type} onChange={e => setType(e.target.value as typeof type)}><option value="list">多条目列表</option><option value="text">文本段落</option></select>
+            <button className="primary-button" type="submit"><Plus size={14} />添加区块</button>
+          </form>}
+        </div>
+        {selected && <div className="sidebar-group detail-group" key={selected}>
+          <h2>{selected === 'profile' ? '个人信息' : sectionTitle(config, selected)}</h2>
+          {selected === 'profile' ? <div className="field-stack">{MODULE_FIELDS.profile.map(field => <Field key={field.attributeId} field={field}
+            value={config.profile?.[field.attributeId as keyof NonNullable<ResumeConfig['profile']>]}
+            onChange={v => onUpdate(c => ({ ...c, profile: { name: '', ...c.profile, [field.attributeId]: v } }))} />)}</div> : <>
+            <Field field={{ type: 'input', attributeId: 'section-title', displayName: '区块名称' }} value={sectionTitle(config, selected)} onChange={v => onUpdate(c => setSectionTitle(c, selected, String(v)))} />
+            {resolveTemplate(config.template) === 'template1' && <div className="column-setting">
+              <label htmlFor="section-column">所在栏</label>
+              <select id="section-column" value={sectionColumn(config, selected)} onChange={event => {
+                const column = event.target.value as 'sidebar' | 'main';
+                onUpdate(config => ({ ...config, sectionColumns: { ...config.sectionColumns, [selected]: column } }));
+              }}><option value="sidebar">左栏</option><option value="main">正文</option></select>
+            </div>}
+            {entries(config, selected).map((item, index) => <details key={item.id} className="entry-details" open={single || undefined}>
+              <summary>{fieldText(item[sectionFields(config, selected).find(f => ['school', 'company_name', 'project_name', 'skill_name', 'award_info', 'work_name', 'title'].includes(f.attributeId))?.attributeId ?? '']) || `条目 ${index + 1}`}</summary>
+              <div className="field-stack">{sectionFields(config, selected).map(field => <Field key={field.attributeId} field={field} value={item[field.attributeId]} onChange={v => onUpdate(c => updateEntry(c, selected, item.id, field.attributeId, v))} />)}</div>
+              {!single && <button type="button" className="text-button danger" onClick={() => { if (window.confirm('删除这条内容？')) onUpdate(c => setEntries(c, selected, entries(c, selected).filter(x => x.id !== item.id))); }}><Trash2 size={13} />删除条目</button>}
+            </details>)}
+            {!single && <button type="button" className="text-button" onClick={() => onUpdate(c => addEntry(c, selected))}><Plus size={14} />添加条目</button>}
+          </>}
+        </div>}
+      </>}
+    </div>
+  </aside>;
 }
