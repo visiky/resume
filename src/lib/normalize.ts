@@ -3,6 +3,18 @@ import { DEFAULT_THEME, DEFAULT_TITLE_NAME_MAP, type ResumeConfig, type ThemeCon
 import { SECTION_ORDER, sectionOrder, parseRange } from './resume-model';
 import { resolveTemplate } from '@/data/templates';
 
+export const CURRENT_SCHEMA_VERSION = 1;
+
+export class UnsupportedSchemaVersionError extends Error {
+  readonly version: unknown;
+
+  constructor(version: unknown) {
+    super(`不支持的简历配置版本：${String(version)}`);
+    this.name = 'UnsupportedSchemaVersionError';
+    this.version = version;
+  }
+}
+
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 function normalizeColor(value: unknown): string | undefined {
@@ -30,9 +42,12 @@ function group(raw: Record<string, unknown>, key: ModuleKey): Record<string, unk
 }
 export function normalizeLoadedData(raw: unknown): { config: ResumeConfig; theme?: ThemeConfig } {
   if (!record(raw)) throw new Error('无效的简历配置');
+  if ('schemaVersion' in raw && raw.schemaVersion !== CURRENT_SCHEMA_VERSION) {
+    throw new UnsupportedSchemaVersionError(raw.schemaVersion);
+  }
   const recognized = ['profile', 'avatar', ...SECTION_ORDER, 'customSections', 'sectionOrder', 'titleNameMap'];
   if (!recognized.some(key => key in raw)) throw new Error('文件中没有简历内容');
-  const config: ResumeConfig = { schemaVersion: 1, titleNameMap: { ...DEFAULT_TITLE_NAME_MAP } };
+  const config: ResumeConfig = { schemaVersion: CURRENT_SCHEMA_VERSION, titleNameMap: { ...DEFAULT_TITLE_NAME_MAP } };
   for (const key of ['profile', 'avatar', 'aboutme'] as const) {
     if (raw[key] != null && !record(raw[key])) throw new Error(`${key} 格式错误`);
     if (record(raw[key])) Object.assign(config, { [key]: group(raw[key], key) });
@@ -92,8 +107,12 @@ export function normalizeLoadedData(raw: unknown): { config: ResumeConfig; theme
   }
   return { config, theme };
 }
-export function getExportPayload(config: ResumeConfig, theme: ThemeConfig): string {
+export function getExportData(config: ResumeConfig, theme: ThemeConfig): Record<string, unknown> {
   const rest = { ...config };
   delete rest.locales;
-  return JSON.stringify({ ...rest, schemaVersion: 1, theme }, null, 2);
+  return { ...rest, schemaVersion: CURRENT_SCHEMA_VERSION, theme };
+}
+
+export function getExportPayload(config: ResumeConfig, theme: ThemeConfig): string {
+  return JSON.stringify(getExportData(config, theme), null, 2);
 }

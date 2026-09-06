@@ -1,4 +1,4 @@
-import { normalizeLoadedData, getExportPayload } from './normalize';
+import { normalizeLoadedData, getExportData } from './normalize';
 import type { ResumeConfig, ThemeConfig } from '@/types/resume';
 export const DRAFT_KEY = 'myresume:draft:v1';
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -10,5 +10,5 @@ export function readDraft(storage: StorageLike): ReturnType<typeof normalizeLoad
   return normalizeLoadedData(envelope.data);
 }
 export function saveDraft(storage: StorageLike, config: ResumeConfig, theme: ThemeConfig): void {
-  storage.setItem(DRAFT_KEY, JSON.stringify({ version: 1, data: JSON.parse(getExportPayload(config, theme)) }));
+  storage.setItem(DRAFT_KEY, JSON.stringify({ version: 1, data: getExportData(config, theme) }));
 }

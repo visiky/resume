@@ -78,6 +78,7 @@ try {
     assert.equal(await documents.locator('.drag-handle').first().evaluate(el => getComputedStyle(el).opacity), '0');
     assert.equal(await documents.locator('input[type="range"]').count(), 0);
     await skillRows.first().getByRole('button', { name: '设置掌握程度为 80%', exact: true }).click();
+    await page.getByText('已自动保存', { exact: true }).waitFor();
     const savedLevel = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).data.skillList[0].skill_level, key);
     assert.equal(savedLevel, 80);
     await documents.locator('[data-section="educationList"]').first().hover();

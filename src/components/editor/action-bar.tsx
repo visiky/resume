@@ -2,8 +2,9 @@ import { useRef, useState } from 'react';
 import { Copy, Download, FileDown, MoreHorizontal, RotateCcw, Share2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { copyToClipboard, exportDataToLocal } from '@/lib/export';
-import { getExportPayload } from '@/lib/normalize';
-import { buildShareUrl } from '@/lib/share';
+import { getExportPayload, UnsupportedSchemaVersionError } from '@/lib/normalize';
+import { ImportFileTooLargeError, parseResumeFile } from '@/lib/import-resume';
+import { buildShareUrl, ShareAvatarTooLargeError, SharePayloadTooLargeError } from '@/lib/share';
 import type { ResumeConfig, ThemeConfig } from '@/types/resume';
 
 export function ActionBar({ config, theme, onImport, onReset, editing }: {
@@ -19,7 +20,11 @@ export function ActionBar({ config, theme, onImport, onReset, editing }: {
       const url = await buildShareUrl(payload());
       if (!await copyToClipboard(url)) throw new Error();
       toast.success('分享链接已复制');
-    } catch { toast.error('分享失败，请导出 JSON 保存'); }
+    } catch (error) {
+      if (error instanceof ShareAvatarTooLargeError) toast.error('本地头像过大，请移除或压缩头像后再分享');
+      else if (error instanceof SharePayloadTooLargeError) toast.error('简历内容过大，请导出 JSON 分享');
+      else toast.error('分享失败，请导出 JSON 保存');
+    }
     finally { setSharing(false); }
   };
   return <div className="action-bar no-print">
@@ -37,10 +42,14 @@ export function ActionBar({ config, theme, onImport, onReset, editing }: {
       const file = e.target.files?.[0]; e.target.value = '';
       if (!file) return;
       try {
-        const raw = JSON.parse(await file.text());
+        const raw = await parseResumeFile(file);
         if (!window.confirm('导入将替换当前简历，是否继续？')) return;
         onImport(raw); toast.success('已导入简历');
-      } catch { toast.error('配置文件无效，当前简历未更改'); }
+      } catch (error) {
+        if (error instanceof ImportFileTooLargeError) toast.error('配置文件超过 5 MiB，当前简历未更改');
+        else if (error instanceof UnsupportedSchemaVersionError) toast.error('配置版本过新，请升级应用后再导入');
+        else toast.error('配置文件无效，当前简历未更改');
+      }
     }} />
   </div>;
 }

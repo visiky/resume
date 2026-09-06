@@ -16,6 +16,7 @@
 .resume-pages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: min(210mm, 100%); }
 .resume-pages .resume-content { width: 100%; }
 .resume-page { height: min(297mm, calc(100cqw * 297 / 210)); min-height: 0; overflow: hidden; }
+.resume-page.is-oversized { height: auto; min-height: min(297mm, calc(100cqw * 297 / 210)); overflow: visible; }
 .resume-page .resume-section:first-child { margin-top: 0; }
 .resume-measure { position: absolute; top: 0; left: -100000px; visibility: hidden; pointer-events: none; }
 
@@ -144,7 +145,7 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
 @media screen and (max-width: 767px) {
   .resume-content { width: 100%; min-height: calc(100vh - 56px); padding: 25px 24px; border: 0; box-shadow: none; }
   .resume-pages { gap: 0; width: 100%; }
-  .resume-page, .resume-measure { min-height: calc(100cqw * 297 / 210); }
+  .resume-page, .resume-measure, .resume-page.is-oversized { min-height: calc(100cqw * 297 / 210); }
   .resume-profile { gap: 15px; }
   .resume-profile h1 { font-size: 24px; }
   .resume-avatar { width: 64px; height: 64px; }
@@ -164,6 +165,7 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
   .resume-content { width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .resume-pages { display: block; width: auto; }
   .resume-page { height: auto; overflow: visible; break-inside: avoid; }
+  .resume-page.is-oversized, .resume-page.is-oversized .resume-entry { break-inside: auto; }
   .resume-page:not(:last-child) { break-after: page; }
   .resume-measure { display: none; }
   .resume-columns { min-height: 0; }

@@ -1,11 +1,84 @@
-import type { ReactNode } from 'react';
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { createContext, useContext, type ReactNode } from 'react';
+import {
+  closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors,
+  type CollisionDetection, type DragEndEvent, type KeyboardCoordinateGetter,
+} from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
 
-function Sortable({ id, children, label, kind }: { id: string; children: ReactNode; label: string; kind: string }) {
-  const { setNodeRef, setActivatorNodeRef, transform, transition, attributes, listeners, isDragging, isOver } = useSortable({ id });
+type SortableData = {
+  group: string;
+  rawId: string;
+  onMove: (from: string, to: string) => void;
+};
+
+const SharedSortableContext = createContext(false);
+
+const sortableData = (value: unknown): SortableData | undefined => {
+  if (!value || typeof value !== 'object') return undefined;
+  const data = value as Partial<SortableData>;
+  return typeof data.group === 'string' && typeof data.rawId === 'string' && typeof data.onMove === 'function'
+    ? data as SortableData
+    : undefined;
+};
+
+const scopedCollisionDetection: CollisionDetection = args => {
+  const group = sortableData(args.active.data.current)?.group;
+  if (!group) return [];
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter(container => sortableData(container.data.current)?.group === group),
+  });
+};
+
+const scopedKeyboardCoordinates: KeyboardCoordinateGetter = (event, { active, currentCoordinates, context }) => {
+  const direction = ['ArrowDown', 'ArrowRight'].includes(event.code) ? 1
+    : ['ArrowUp', 'ArrowLeft'].includes(event.code) ? -1 : 0;
+  if (!direction) return;
+  const activeContainer = context.droppableContainers.get(active);
+  const activeData = sortableData(activeContainer?.data.current);
+  const activeRect = context.droppableRects.get(active);
+  if (!activeData || !activeRect) return;
+
+  const candidates = context.droppableContainers.getEnabled()
+    .map(container => ({
+      container,
+      data: sortableData(container.data.current),
+      rect: context.droppableRects.get(container.id),
+    }))
+    .filter(candidate => candidate.data?.group === activeData.group && candidate.data.rawId !== activeData.rawId && candidate.rect)
+    .sort((a, b) => a.rect!.top - b.rect!.top || a.rect!.left - b.rect!.left);
+  const logicalItems = candidates.filter((candidate, index) =>
+    candidates.findIndex(item => item.data!.rawId === candidate.data!.rawId) === index);
+  const activeCenter = activeRect.top + activeRect.height / 2;
+  const target = direction > 0
+    ? logicalItems.find(candidate => candidate.rect!.top + candidate.rect!.height / 2 > activeCenter)
+    : [...logicalItems].reverse().find(candidate => candidate.rect!.top + candidate.rect!.height / 2 < activeCenter);
+  if (!target?.rect) return;
+  event.preventDefault();
+  return {
+    x: currentCoordinates.x + target.rect.left - activeRect.left,
+    y: currentCoordinates.y + target.rect.top - activeRect.top,
+  };
+};
+
+function handleDragEnd({ active, over }: DragEndEvent) {
+  const activeData = sortableData(active.data.current);
+  const overData = sortableData(over?.data.current);
+  if (activeData && overData && activeData.group === overData.group && activeData.rawId !== overData.rawId) {
+    activeData.onMove(activeData.rawId, overData.rawId);
+  }
+}
+
+function Sortable({ id, sortableId, group, onMove, children, label, kind }: {
+  id: string; sortableId: string; group: string; onMove: (from: string, to: string) => void;
+  children: ReactNode; label: string; kind: string;
+}) {
+  const { setNodeRef, setActivatorNodeRef, transform, transition, attributes, listeners, isDragging, isOver } = useSortable({
+    id: sortableId,
+    data: { group, rawId: id, onMove } satisfies SortableData,
+  });
   return <div ref={setNodeRef} data-sortable-id={id}
     style={{ transform: CSS.Transform.toString(transform), transition }}
     className={`sortable ${kind} ${isDragging ? 'is-dragging' : ''} ${isOver && !isDragging ? 'is-drop-target' : ''}`}>
@@ -15,18 +88,36 @@ function Sortable({ id, children, label, kind }: { id: string; children: ReactNo
   </div>;
 }
 
-export function SortableList({ ids, enabled, label, onMove, children, kind = 'entry-sortable' }: {
-  ids: string[]; enabled: boolean; label: (id: string) => string; onMove: (from: string, to: string) => void;
-  children: (id: string) => ReactNode; kind?: string;
-}) {
+function StandaloneSortableContext({ children }: { children: ReactNode }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: 'auto' }));
-  if (!enabled) return <>{ids.map(id => <div key={id} className="static-block">{children(id)}</div>)}</>;
-  return <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
-    if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
-  }}>
-    <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-      {ids.map(id => <Sortable key={id} id={id} label={label(id)} kind={kind}>{children(id)}</Sortable>)}
-    </SortableContext>
+    useSensor(KeyboardSensor, { coordinateGetter: scopedKeyboardCoordinates, scrollBehavior: 'auto' }));
+  return <DndContext sensors={sensors} collisionDetection={scopedCollisionDetection} onDragEnd={handleDragEnd}>
+    {children}
   </DndContext>;
+}
+
+export function SortableRoot({ children }: { children: ReactNode }) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: scopedKeyboardCoordinates, scrollBehavior: 'auto' }));
+  return <SharedSortableContext.Provider value>
+    <DndContext sensors={sensors} collisionDetection={scopedCollisionDetection} onDragEnd={handleDragEnd}>
+      {children}
+    </DndContext>
+  </SharedSortableContext.Provider>;
+}
+
+export function SortableList({ ids, enabled, label, onMove, children, kind = 'entry-sortable', group = kind, sortableId }: {
+  ids: string[]; enabled: boolean; label: (id: string) => string; onMove: (from: string, to: string) => void;
+  children: (id: string) => ReactNode; kind?: string; group?: string; sortableId?: (id: string) => string;
+}) {
+  const shared = useContext(SharedSortableContext);
+  if (!enabled) return <>{ids.map(id => <div key={id} className="static-block">{children(id)}</div>)}</>;
+  const sortableIds = ids.map(id => sortableId?.(id) ?? `${group}:${id}`);
+  const content = <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+    {ids.map((id, index) => <Sortable key={sortableIds[index]} id={id} sortableId={sortableIds[index]}
+      group={group} onMove={onMove} label={label(id)} kind={kind}>{children(id)}</Sortable>)}
+  </SortableContext>;
+  return shared ? content : <StandaloneSortableContext>
+    {content}
+  </StandaloneSortableContext>;
 }

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CalendarDays, Globe, Mail, MapPin, Phone, Plus, Star, Trash2 } from 'lucide-react';
 import { InlineField } from '@/components/editor/inline-field';
-import { SortableList } from '@/components/editor/sortable-list';
+import { SortableList, SortableRoot } from '@/components/editor/sortable-list';
 import { MODULE_FIELDS } from '@/data/modules';
 import { sectionColumn } from '@/data/templates';
 import {
@@ -33,7 +33,7 @@ const hasEntryContent = (item: Entry) => Object.entries(item).some(
 );
 
 type PageSection = { id: string; entryIds: string[] };
-type PagePlan = { profile: boolean; sections: PageSection[] };
+type PagePlan = { profile: boolean; sections: PageSection[]; oversized?: boolean };
 
 function SkillRating({ level, editing, onChange }: {
   level: number;
@@ -171,6 +171,7 @@ export function ResumeDocument({ value, theme, variant, editing = false,
     return <section key={id} data-section={id} className={sectionClass(id)} onClick={() => onSelect?.(id)}>
       {sectionHeading(id)}
       <SortableList ids={items.map(item => item.id)} enabled={editing && !isSingle(id)}
+        group={`entries:${id}`} sortableId={entryId => `entry:${id}:${entryId}`}
         label={() => `${sectionTitle(value, id)}条目`} onMove={(from, to) => onUpdate(config => {
           const list = entries(config, id);
           return setEntries(config, id, moveItem(list, list.findIndex(item => item.id === from), list.findIndex(item => item.id === to)));
@@ -179,8 +180,9 @@ export function ResumeDocument({ value, theme, variant, editing = false,
       </SortableList>
     </section>;
   };
-  const sections = (ids: string[]) => <div className="resume-sections">
-    <SortableList ids={ids} enabled={editing} kind="section-sortable" label={id => sectionTitle(value, id)}
+  const sections = (ids: string[], group = 'sections') => <div className="resume-sections">
+    <SortableList ids={ids} enabled={editing} kind="section-sortable" group={group}
+      sortableId={id => `section:${group}:${id}`} label={id => sectionTitle(value, id)}
       onMove={(from, to) => onUpdate(config => {
         const all = sectionOrder(config);
         return { ...config, sectionOrder: moveItem(all, all.indexOf(from), all.indexOf(to)) };
@@ -191,10 +193,10 @@ export function ResumeDocument({ value, theme, variant, editing = false,
   const renderContinuous = () => <article className={articleClass} style={style} aria-label="简历画布" data-template={variant}>
     {variant === 'template1' ? <div className="resume-columns">
       <div className="resume-sidebar-column" data-column="sidebar">
-        {profileHeader}{sections(order.filter(id => sectionColumn(value, id) === 'sidebar'))}
+        {profileHeader}{sections(order.filter(id => sectionColumn(value, id) === 'sidebar'), 'sections:sidebar')}
       </div>
       <div className="resume-main-column" data-column="main">
-        {sections(order.filter(id => sectionColumn(value, id) === 'main'))}
+        {sections(order.filter(id => sectionColumn(value, id) === 'main'), 'sections:main')}
       </div>
     </div> : <>{profileHeader}{sections(order)}</>}
   </article>;
@@ -235,12 +237,15 @@ export function ResumeDocument({ value, theme, variant, editing = false,
       const size = (target: PagePlan, includeGap: boolean) => rect.height + (includeGap ? gap : 0)
         + (needsHeading(target) && !hasHeading ? headerHeights.get(section!) ?? 0 : 0);
       const currentUsed = (page as PagePlan & { used?: number }).used ?? 0;
-      if (currentUsed > 0 && currentUsed + size(page, true) > capacity) {
+      const blockSize = size(page, currentUsed > 0);
+      if (currentUsed > 0 && (page.oversized || currentUsed + blockSize > capacity)) {
         page = { profile: false, sections: [] };
         pages.push(page);
       }
       const used = (page as PagePlan & { used?: number }).used ?? 0;
-      (page as PagePlan & { used?: number }).used = used + size(page, used > 0);
+      const placedSize = size(page, used > 0);
+      if (placedSize > capacity) page.oversized = true;
+      (page as PagePlan & { used?: number }).used = used + placedSize;
       add(page);
       previousBottom = rect.bottom;
     }
@@ -249,7 +254,10 @@ export function ResumeDocument({ value, theme, variant, editing = false,
       ? current : { key: pageKey, pages });
   }, [pageKey, paginated]);
 
-  if (!paginated) return renderContinuous();
+  if (!paginated) {
+    const content = renderContinuous();
+    return editing ? <SortableRoot>{content}</SortableRoot> : content;
+  }
 
   const measure = <article ref={measureRef} className={`${articleClass} resume-measure`} style={style}
     aria-hidden="true" data-template={variant}>
@@ -270,8 +278,9 @@ export function ResumeDocument({ value, theme, variant, editing = false,
   // Keep the previous page plan mounted while the next layout measurement runs.
   // This preserves focused inline editors as their values change.
   const pages = pageState?.pages ?? [];
-  const renderPageSections = (page: PagePlan) => editing
-    ? <SortableList ids={page.sections.map(section => section.id)} enabled kind="section-sortable" label={id => sectionTitle(value, id)}
+  const renderPageSections = (page: PagePlan, pageIndex: number) => editing
+    ? <SortableList ids={page.sections.map(section => section.id)} enabled kind="section-sortable" group="sections:pages"
+      sortableId={id => `section:pages:${id}:${pageIndex}`} label={id => sectionTitle(value, id)}
       onMove={(from, to) => onUpdate(config => {
         const all = sectionOrder(config);
         return { ...config, sectionOrder: moveItem(all, all.indexOf(from), all.indexOf(to)) };
@@ -279,11 +288,12 @@ export function ResumeDocument({ value, theme, variant, editing = false,
       {id => renderSection(id, page.sections.find(section => section.id === id)?.entryIds)}
     </SortableList>
     : page.sections.map(section => renderSection(section.id, section.entryIds));
-  return <>{measure}{pages.length > 0 && <div className="resume-pages" aria-label="A4 简历预览">
-    {pages.map((page, index) => <article key={index} className={`${articleClass} resume-page`} style={style}
+  const renderedPages = pages.length > 0 && <div className="resume-pages" aria-label="A4 简历预览">
+    {pages.map((page, index) => <article key={index} className={`${articleClass} resume-page ${page.oversized ? 'is-oversized' : ''}`} style={style}
       aria-label={`简历第 ${index + 1} 页`} data-template={variant}>
       {page.profile && profileHeader}
-      {renderPageSections(page)}
+      {renderPageSections(page, index)}
     </article>)}
-  </div>}</>;
+  </div>;
+  return <>{measure}{renderedPages && (editing ? <SortableRoot>{renderedPages}</SortableRoot> : renderedPages)}</>;
 }

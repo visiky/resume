@@ -14,7 +14,11 @@ const frames = () => page.evaluate(async () => {
   // dnd-kit briefly suppresses clicks after a pointer drop.
   for (let i = 0; i < 5; i++) await new Promise(resolve => requestAnimationFrame(resolve));
 });
-const config = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).data, key);
+const config = async () => {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  await page.waitForFunction(() => document.querySelector('.save-status')?.textContent !== '有未保存更改');
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)).data, key);
+};
 const resume = target => target.locator('.resume-content:not(.resume-measure)');
 const field = label => resume(page).getByRole('textbox', { name: label, exact: true });
 const edit = async (label, text, commit = 'Enter') => {
@@ -141,17 +145,35 @@ try {
   await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"profile":[]}') });
   await page.getByText('配置文件无效，当前简历未更改', { exact: true }).waitFor();
   assert.deepEqual(await config(), beforeImport);
+  await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles({ name: 'future.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":2,"profile":{"name":"未来版本"},"futureField":true}') });
+  await page.getByText('配置版本过新，请升级应用后再导入', { exact: true }).waitFor();
+  assert.deepEqual(await config(), beforeImport);
   await page.locator('input[type=file][accept=".json,application/json"]').setInputFiles({ name: 'resume.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload)) });
   await page.getByText('已导入简历', { exact: true }).waitFor();
   assert.equal((await config()).customSections[0].items[0].title, '论文一');
   console.log('PASS preview / JSON download / invalid import / round-trip');
 
   const sharedPayload = { ...payload, profile: { name: '分享用户' } };
+  await page.evaluate(() => window.history.replaceState({}, '', `${window.location.pathname}?token=secret&branch=private#local-note`));
   const shareUrl = await page.evaluate(async payload => {
     const { buildShareUrl } = await import('/src/lib/share.ts');
     return buildShareUrl(JSON.stringify(payload));
   }, sharedPayload);
-  assert.equal(new URL(shareUrl).searchParams.get('mode'), 'read');
+  const parsedShare = new URL(shareUrl);
+  assert.deepEqual([...parsedShare.searchParams.keys()], ['data', 'mode']);
+  assert.equal(parsedShare.searchParams.get('mode'), 'read');
+  assert.equal(parsedShare.hash, '');
+  const sharePolicy = await page.evaluate(async () => {
+    const share = await import('/src/lib/share.ts');
+    let avatarError = '';
+    let lengthError = '';
+    try { share.validateSharePayload(JSON.stringify({ avatar: { src: `data:image/png;base64,${'A'.repeat(70_000)}` } })); }
+    catch (error) { avatarError = error.constructor.name; }
+    try { share.createShareUrl('A'.repeat(8_000)); }
+    catch (error) { lengthError = error.constructor.name; }
+    return { avatarError, lengthError };
+  });
+  assert.deepEqual(sharePolicy, { avatarError: 'ShareAvatarTooLargeError', lengthError: 'SharePayloadTooLargeError' });
   const localBeforeShare = await config();
   await page.goto(shareUrl); await resume(page).first().waitFor();
   assert.equal(await resume(page).locator('h1').innerText(), '分享用户');
@@ -201,6 +223,74 @@ try {
   await resume(blockedPage).locator('input').first().fill('无法保存'); await resume(blockedPage).locator('input').first().press('Enter');
   await blockedPage.getByText('保存失败，请导出 JSON', { exact: true }).waitFor();
   await blocked.close();
+
+  const multipage = await browser.newContext({ viewport: { width: 1440, height: 3000 } });
+  const jobs = Array.from({ length: 18 }, (_, index) => ({ id: `job-${index}`, company_name: `公司 ${index}`, department_name: '研发部', work_time: ['2020', '至今'], work_desc: '负责业务开发、测试与持续交付，完成关键指标优化。' }));
+  await multipage.addInitScript(({ key, data }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, data }));
+  }, { key, data: { profile: { name: '跨页排序' }, template: 'template2', workExpList: jobs, sectionOrder: ['workExpList'] } });
+  const multipagePage = await multipage.newPage();
+  await multipagePage.goto(`${base}/?mode=edit`);
+  await multipagePage.locator('.resume-pages').waitFor();
+  const sectionSegments = multipagePage.locator('.resume-page [data-section="workExpList"]');
+  const segmentCounts = await sectionSegments.evaluateAll(nodes => nodes.map(node => node.querySelectorAll('.entry-sortable').length));
+  assert.deepEqual(segmentCounts, [15, 3]);
+  const boundaryHandle = sectionSegments.first().locator('.entry-sortable > .drag-handle').last();
+  await boundaryHandle.focus(); await multipagePage.keyboard.press('Space'); await multipagePage.keyboard.press('ArrowDown');
+  await multipagePage.waitForFunction(() => document.querySelector('.is-drop-target')?.getAttribute('data-sortable-id') === 'job-15');
+  await multipagePage.keyboard.press('Space');
+  await multipagePage.getByText('已自动保存', { exact: true }).waitFor();
+  let jobOrder = await multipagePage.evaluate(key => JSON.parse(localStorage.getItem(key)).data.workExpList.map(item => item.id), key);
+  assert.deepEqual(jobOrder.slice(13, 17), ['job-13', 'job-15', 'job-14', 'job-16']);
+
+  const sourceEntry = multipagePage.locator('[data-sortable-id="job-14"]');
+  const targetEntry = multipagePage.locator('[data-sortable-id="job-15"]');
+  await sourceEntry.hover();
+  const sourceBox = await sourceEntry.locator(':scope > .drag-handle').boundingBox();
+  const targetBox = await targetEntry.boundingBox();
+  await multipagePage.mouse.move(sourceBox.x + 8, sourceBox.y + 8); await multipagePage.mouse.down();
+  await multipagePage.mouse.move(sourceBox.x + 8, sourceBox.y, { steps: 3 });
+  await multipagePage.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 15 });
+  await multipagePage.mouse.up();
+  await multipagePage.getByText('已自动保存', { exact: true }).waitFor();
+  jobOrder = await multipagePage.evaluate(key => JSON.parse(localStorage.getItem(key)).data.workExpList.map(item => item.id), key);
+  assert.deepEqual(jobOrder.slice(13, 17), ['job-13', 'job-14', 'job-15', 'job-16']);
+
+  const longText = Array.from({ length: 90 }, (_, index) => `${index + 1}. LINE-${String(index + 1).padStart(2, '0')} 负责关键业务模块开发并持续优化交付质量。`).join('\n');
+  await multipagePage.evaluate(({ key, data }) => localStorage.setItem(key, JSON.stringify({ version: 1, data })), { key, data: { profile: { name: '分页测试' }, template: 'template2', workExpList: [{ id: 'long-job', company_name: '超长经历', department_name: '研发部', work_time: ['2020', '至今'], work_desc: longText }] } });
+  await multipagePage.goto(`${base}/?mode=read`); await multipagePage.locator('.resume-pages').waitFor();
+  const pageMetrics = await multipagePage.locator('.resume-page').evaluateAll(nodes => nodes.map(node => ({ clientHeight: node.clientHeight, scrollHeight: node.scrollHeight, overflow: getComputedStyle(node).overflow, oversized: node.classList.contains('is-oversized') })));
+  assert.equal(pageMetrics.some(metric => metric.oversized), true);
+  assert.equal(pageMetrics.every(metric => metric.overflow !== 'hidden' || metric.scrollHeight <= metric.clientHeight + 1), true);
+  assert.ok((await multipagePage.locator('.resume-content:not(.resume-measure)').allInnerTexts()).join('\n').includes('LINE-90'));
+  await multipagePage.pdf({ path: '.cache/editor-qa/oversized-entry.pdf', preferCSSPageSize: true });
+  await multipage.close();
+  console.log('PASS cross-page keyboard/pointer sorting / oversized entry visibility');
+
+  const autosave = await browser.newContext();
+  await autosave.addInitScript(key => {
+    const setItem = Storage.prototype.setItem;
+    window.__draftWriteCount = 0;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key) window.__draftWriteCount += 1;
+      return setItem.call(this, name, value);
+    };
+  }, key);
+  const autosavePage = await autosave.newPage(); await autosavePage.goto(base);
+  const autosaveResume = resume(autosavePage); await autosaveResume.first().waitFor();
+  await autosaveResume.getByRole('button', { name: '编辑姓名', exact: true }).click();
+  const autosaveField = autosaveResume.getByRole('textbox', { name: '姓名', exact: true });
+  await autosaveField.fill(''); await autosaveField.pressSequentially('连续输入测试', { delay: 20 }); await autosaveField.press('Enter');
+  await autosavePage.getByText('已自动保存', { exact: true }).waitFor();
+  assert.equal(await autosavePage.evaluate(() => window.__draftWriteCount), 1);
+  await autosaveResume.getByRole('button', { name: '编辑姓名', exact: true }).click();
+  await autosaveResume.getByRole('textbox', { name: '姓名', exact: true }).fill('pagehide 刷新');
+  await autosavePage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  assert.equal(await autosavePage.evaluate(key => JSON.parse(localStorage.getItem(key)).data.profile.name, key), 'pagehide 刷新');
+  assert.equal(await autosavePage.evaluate(() => window.__draftWriteCount), 2);
+  await autosave.close();
+  console.log('PASS debounced autosave / pagehide flush');
+
   assert.deepEqual(errors, []);
   console.log('PASS corrupt draft recovery / quota warning / no browser errors');
 } finally {

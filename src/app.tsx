@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 import { ActionBar } from '@/components/editor/action-bar';
@@ -17,6 +17,8 @@ import { readDraft, saveDraft } from '@/lib/draft';
 import type { ConfigUpdate } from '@/lib/resume-model';
 import { DEFAULT_THEME, type ResumeConfig, type ThemeConfig } from '@/types/resume';
 
+const AUTO_SAVE_DELAY = 300;
+
 export function App() {
   const query = useMemo(() => getWindowQuery(), []);
   const [config, setConfig] = useState<ResumeConfig>();
@@ -30,15 +32,49 @@ export function App() {
   const [panel, setPanel] = useState<'templates' | 'content' | 'design'>('templates');
   const [mobile, setMobile] = useState(() => getDevice() === 'mobile' || window.innerWidth < 768);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1180);
+  const latestDraft = useRef<{ config?: ResumeConfig; theme: ThemeConfig }>({ theme: DEFAULT_THEME });
+  const saveTimer = useRef<number>();
+  const savePending = useRef(false);
+  const shareDataPresent = useRef(Boolean(query.data));
   const editing = mode === 'edit' && !mobile;
+  latestDraft.current = { config, theme };
+
+  const flushDraft = useCallback((announce = true) => {
+    if (saveTimer.current !== undefined) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = undefined;
+    }
+    if (!savePending.current || !latestDraft.current.config) return;
+    try {
+      saveDraft(window.localStorage, latestDraft.current.config, latestDraft.current.theme);
+      savePending.current = false;
+      if (announce) setStatus('已自动保存');
+    } catch {
+      savePending.current = false;
+      if (announce) setStatus('保存失败，请导出 JSON');
+    }
+  }, []);
 
   useEffect(() => {
-    const commitBeforePrint = () => flushSync(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    });
+    const commitBeforePrint = () => {
+      flushSync(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      flushDraft();
+    };
+    const commitBeforeHide = () => flushDraft(false);
+    const commitWhenHidden = () => {
+      if (document.visibilityState === 'hidden') flushDraft();
+    };
     window.addEventListener('beforeprint', commitBeforePrint);
-    return () => window.removeEventListener('beforeprint', commitBeforePrint);
-  }, []);
+    window.addEventListener('pagehide', commitBeforeHide);
+    document.addEventListener('visibilitychange', commitWhenHidden);
+    return () => {
+      window.removeEventListener('beforeprint', commitBeforePrint);
+      window.removeEventListener('pagehide', commitBeforeHide);
+      document.removeEventListener('visibilitychange', commitWhenHidden);
+    };
+  }, [flushDraft]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
@@ -74,12 +110,25 @@ export function App() {
   useEffect(() => {
     // Reading a share never overwrites the visitor's local draft.
     if (!dirty || !config) return;
-    try { saveDraft(window.localStorage, config, theme); setStatus('已自动保存'); }
-    catch { setStatus('保存失败，请导出 JSON'); }
-  }, [config, theme, dirty]);
+    savePending.current = true;
+    setStatus('有未保存更改');
+    if (saveTimer.current !== undefined) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => flushDraft(), AUTO_SAVE_DELAY);
+    return () => {
+      if (saveTimer.current !== undefined) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = undefined;
+      }
+    };
+  }, [config, theme, dirty, flushDraft]);
 
   const markChanged = useCallback(() => {
-    setQueryParam('data', undefined);
+    savePending.current = true;
+    setStatus('有未保存更改');
+    if (shareDataPresent.current) {
+      setQueryParam('data', undefined);
+      shareDataPresent.current = false;
+    }
     setDirty(true);
   }, []);
   const onUpdate = useCallback<ConfigUpdate>(update => {
