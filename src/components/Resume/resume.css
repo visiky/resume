@@ -1,7 +1,8 @@
 .resume-content {
-  width: 794px;
-  max-width: 100%;
-  min-height: 1123px;
+  box-sizing: border-box;
+  width: min(210mm, 100%);
+  /* The preview scales with its canvas while preserving an A4 page ratio. */
+  min-height: min(297mm, calc(100cqw * 297 / 210));
   padding: 32px 38px 44px;
   background: #fff;
   color: #303237;
@@ -9,8 +10,14 @@
   line-height: 1.7;
   letter-spacing: 0;
   overflow-wrap: anywhere;
-  box-shadow: 0 0 0 1px #27323b0a, 0 4px 16px #27323b0a;
+  border: 1px solid #dfe3e8;
+  box-shadow: 0 12px 30px #27323b14, 0 1px 3px #27323b12;
 }
+.resume-pages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; width: min(210mm, 100%); }
+.resume-pages .resume-content { width: 100%; }
+.resume-page { height: min(297mm, calc(100cqw * 297 / 210)); min-height: 0; overflow: hidden; }
+.resume-page .resume-section:first-child { margin-top: 0; }
+.resume-measure { position: absolute; top: 0; left: -100000px; visibility: hidden; pointer-events: none; }
 
 .resume-profile { position: relative; display: flex; gap: 26px; align-items: flex-start; margin-bottom: 26px; }
 .profile-main { flex: 1; min-width: 0; }
@@ -101,7 +108,7 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
 
 /* Original Template 1: a personal-information column and a grey experience column. */
 .template1-resume { padding: 0; }
-.resume-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); min-height: 1123px; }
+.resume-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); min-height: inherit; }
 .resume-sidebar-column { min-width: 0; padding: 30px 25px 36px 29px; }
 .resume-main-column { min-width: 0; padding: 33px 28px 36px; background: #f2f3f4; }
 .template1-resume .resume-profile { flex-direction: column-reverse; align-items: stretch; gap: 17px; margin-bottom: 27px; }
@@ -135,7 +142,9 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
 .template3-resume .experience-section h2 > .inline-active { padding-right: 54px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%); }
 
 @media screen and (max-width: 767px) {
-  .resume-content { width: 100%; min-height: calc(100vh - 56px); padding: 25px 24px; box-shadow: none; }
+  .resume-content { width: 100%; min-height: calc(100vh - 56px); padding: 25px 24px; border: 0; box-shadow: none; }
+  .resume-pages { gap: 0; width: 100%; }
+  .resume-page, .resume-measure { min-height: calc(100cqw * 297 / 210); }
   .resume-profile { gap: 15px; }
   .resume-profile h1 { font-size: 24px; }
   .resume-avatar { width: 64px; height: 64px; }
@@ -152,7 +161,11 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
 
 @media print {
   @page { size: A4; margin: 12mm; }
-  .resume-content { width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .resume-content { width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .resume-pages { display: block; width: auto; }
+  .resume-page { height: auto; overflow: visible; break-inside: avoid; }
+  .resume-page:not(:last-child) { break-after: page; }
+  .resume-measure { display: none; }
   .resume-columns { min-height: 0; }
   .resume-sidebar-column { padding: 0 20px 10px 0; }
   .resume-main-column { padding: 18px 22px; }

@@ -40,13 +40,17 @@ try {
     const template = `template${index + 1}`;
     await page.evaluate(({ key, sample, template }) => localStorage.setItem(key, JSON.stringify({ version: 1, data: { ...sample, template } })), { key, sample, template });
     await page.goto(`${base}/?mode=read`);
-    await page.locator(`[data-template="${template}"]`).waitFor();
-    const document = page.locator('.resume-content');
+    const documents = page.locator(`[data-template="${template}"]:not(.resume-measure)`);
+    await documents.first().waitFor();
+    const document = documents.first();
     assert.equal(await document.getByText('陈亦然', { exact: true }).count(), 1);
-    assert.equal(await document.locator('[data-section]').count(), 6);
-    const overflow = await document.locator('.resume-field').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent));
+    const sectionIds = await documents.locator('[data-section]').evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('data-section')))]);
+    assert.equal(sectionIds.length, 6);
+    const pageBox = await document.boundingBox();
+    assert.ok(Math.abs(pageBox.width / pageBox.height - 210 / 297) < 0.02, `${template} uses an A4 page size`);
+    const overflow = await documents.locator('.resume-field').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent));
     assert.deepEqual(overflow, [], `${template} desktop text overflow`);
-    const skillRows = page.locator('[data-section="skillList"] .skill-entry');
+    const skillRows = documents.locator('[data-section="skillList"] .skill-entry');
     const starEdges = await skillRows.locator('.skill-stars').evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().right)));
     assert.equal(new Set(starEdges).size, 1, `${template} skill ratings align on the right`);
     const skillBoxes = await skillRows.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
@@ -62,34 +66,35 @@ try {
       assert.ok(right.x >= left.x + left.width - 1);
       assert.equal(Math.round(left.y), Math.round(right.y));
     }
-    await document.screenshot({ path: `.cache/templates-qa/${template}.png` });
-    if (process.env.UPDATE_TEMPLATE_PREVIEWS) await document.screenshot({ path: `public/templates/${template}.png` });
+    const preview = await page.locator('.resume-pages').count() ? page.locator('.resume-pages') : document;
+    await preview.screenshot({ path: `.cache/templates-qa/${template}.png` });
+    if (process.env.UPDATE_TEMPLATE_PREVIEWS) await preview.screenshot({ path: `public/templates/${template}.png` });
     await page.pdf({ path: `.cache/templates-qa/${template}.pdf`, preferCSSPageSize: true });
 
     await page.getByRole('button', { name: '编辑', exact: true }).click();
     await page.mouse.move(1, 1);
     assert.equal(await page.locator('.resume-section.is-selected').count(), 0);
-    assert.equal(await page.locator('.resume-content .is-empty').count(), 0);
-    assert.equal(await page.locator('.resume-content .drag-handle').first().evaluate(el => getComputedStyle(el).opacity), '0');
-    assert.equal(await page.locator('.resume-content input[type="range"]').count(), 0);
+    assert.equal(await documents.locator('.is-empty').count(), 0);
+    assert.equal(await documents.locator('.drag-handle').first().evaluate(el => getComputedStyle(el).opacity), '0');
+    assert.equal(await documents.locator('input[type="range"]').count(), 0);
     await skillRows.first().getByRole('button', { name: '设置掌握程度为 80%', exact: true }).click();
     const savedLevel = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).data.skillList[0].skill_level, key);
     assert.equal(savedLevel, 80);
-    await page.locator('[data-section="educationList"]').hover();
+    await documents.locator('[data-section="educationList"]').first().hover();
     assert.equal(await page.getByRole('button', { name: '拖动教育背景', exact: true }).evaluate(el => getComputedStyle(el).opacity), '1');
     await legacySkill.getByRole('button', { name: '编辑技能描述', exact: true }).click();
     const skillEditor = legacySkill.getByRole('textbox', { name: '技能描述', exact: true });
     assert.equal(await skillEditor.getAttribute('rows'), '1');
     if (index > 0) assert.ok((await legacySkill.boundingBox()).height < 50, `${template} compact skill editor stays compact`);
     await skillEditor.press('Escape');
-    await page.locator('.resume-content').getByRole('button', { name: '编辑学校', exact: true }).click();
-    await page.locator('.resume-content').getByRole('textbox', { name: '学校', exact: true }).fill('模板编辑测试');
-    await page.locator('.resume-content').getByRole('textbox', { name: '学校', exact: true }).press('Enter');
+    await page.locator('.resume-content:not(.resume-measure)').getByRole('button', { name: '编辑学校', exact: true }).click();
+    await page.locator('.resume-content:not(.resume-measure)').getByRole('textbox', { name: '学校', exact: true }).fill('模板编辑测试');
+    await page.locator('.resume-content:not(.resume-measure)').getByRole('textbox', { name: '学校', exact: true }).press('Enter');
     await page.getByRole('tab', { name: '模板', exact: true }).click();
     await page.getByRole('button', { name: `使用${templateNames[(index + 1) % 3]}`, exact: true }).click();
-    assert.ok((await page.locator('.resume-content').innerText()).includes('模板编辑测试'));
-    await page.reload(); await page.locator('.resume-content').waitFor();
-    assert.equal(await page.locator('.resume-content').getAttribute('data-template'), `template${(index + 1) % 3 + 1}`);
+    assert.ok((await page.locator('.resume-content:not(.resume-measure)').allInnerTexts()).join('\n').includes('模板编辑测试'));
+    await page.reload(); await page.locator('.resume-content:not(.resume-measure)').first().waitFor();
+    assert.equal(await page.locator('.resume-content:not(.resume-measure)').first().getAttribute('data-template'), `template${(index + 1) % 3 + 1}`);
     await page.getByRole('tab', { name: '模板', exact: true }).click();
     await page.getByRole('button', { name: `使用${templateNames[index]}`, exact: true }).click();
     if (index === 0) {
@@ -102,7 +107,7 @@ try {
     for (const width of [1280, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-      const overflowing = await document.locator('.resume-field').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent));
+      const overflowing = await documents.locator('.resume-field').evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent));
       assert.deepEqual(overflowing, [], `${template} overflow at ${width}`);
       await page.screenshot({ path: `.cache/templates-qa/${template}-${width}.png`, fullPage: true });
     }

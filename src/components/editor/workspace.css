@@ -117,8 +117,8 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 .theme-swatches button { width: 23px; height: 23px; border-radius: 50%; }
 .theme-swatches button[aria-pressed=true] { outline: 1px solid #aab7c7; outline-offset: 3px; }
 
-.canvas-stage { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 30px 40px 64px; }
-.canvas-meta { display: flex; justify-content: space-between; width: 794px; max-width: 100%; padding-bottom: 16px; color: #8d97a5; font-size: 11px; }
+.canvas-stage { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: calc(100dvh - 64px); padding: 30px 40px 64px; background: #e7ebef; container-type: inline-size; }
+.canvas-meta { display: flex; justify-content: space-between; width: min(210mm, 100%); padding-bottom: 16px; color: #8d97a5; font-size: 11px; }
 .paper-dimensions { color: #aab2bd; margin-left: 4px; }
 .state-screen { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 80px 24px; color: #8a94a2; }
 .state-screen h1 { font-size: 20px; color: #4d5c70; }

@@ -15,9 +15,10 @@ const frames = () => page.evaluate(async () => {
   for (let i = 0; i < 5; i++) await new Promise(resolve => requestAnimationFrame(resolve));
 });
 const config = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).data, key);
-const field = label => page.locator('.resume-content').getByRole('textbox', { name: label, exact: true });
+const resume = target => target.locator('.resume-content:not(.resume-measure)');
+const field = label => resume(page).getByRole('textbox', { name: label, exact: true });
 const edit = async (label, text, commit = 'Enter') => {
-  await page.locator('.resume-content').getByRole('button', { name: `编辑${label}`, exact: true }).click();
+  await resume(page).getByRole('button', { name: `编辑${label}`, exact: true }).click();
   await field(label).fill(text);
   await field(label).press(commit);
 };
@@ -32,34 +33,34 @@ const keyboardMove = async handle => {
 
 try {
   await page.goto(base);
-  await page.locator('.resume-content').waitFor();
+  await resume(page).first().waitFor();
   await edit('姓名', '测试用户');
   assert.equal((await config()).profile.name, '测试用户');
   await edit('姓名', '取消的姓名', 'Escape');
   assert.equal((await config()).profile.name, '测试用户');
-  await page.locator('.resume-content').getByRole('button', { name: '编辑姓名', exact: true }).click();
+  await resume(page).getByRole('button', { name: '编辑姓名', exact: true }).click();
   await field('姓名').fill('失焦保存');
   await page.locator('.brand-name').click();
   assert.equal((await config()).profile.name, '失焦保存');
-  await page.locator('.resume-content').getByRole('button', { name: '编辑自我介绍', exact: true }).click();
+  await resume(page).getByRole('button', { name: '编辑自我介绍', exact: true }).click();
   await field('自我介绍').fill('第一行');
   await field('自我介绍').press('End'); await field('自我介绍').press('Enter'); await field('自我介绍').pressSequentially('second line');
   assert.equal(await field('自我介绍').count(), 1);
   await page.locator('.brand-name').click();
   assert.equal((await config()).aboutme.aboutme_desc, '第一行\nsecond line');
-  await page.locator('.resume-content').getByRole('button', { name: '编辑姓名', exact: true }).click();
+  await resume(page).getByRole('button', { name: '编辑姓名', exact: true }).click();
   await field('姓名').fill('中文姓名');
   await field('姓名').dispatchEvent('keydown', { key: 'Enter', code: 'Enter', isComposing: true });
   assert.equal(await field('姓名').count(), 1);
   await field('姓名').press('Enter');
-  await page.reload(); await page.locator('.resume-content').waitFor();
-  assert.equal(await page.locator('.resume-content h1').innerText(), '中文姓名');
-  await page.locator('[data-section="skillList"]').click();
-  assert.equal(await page.locator('[data-section="skillList"] .inline-field.is-empty').count(), 0);
-  assert.equal(await page.locator('.resume-content input[type="range"]').count(), 0);
-  await page.locator('[data-section="skillList"] .skill-entry').first().getByRole('button', { name: '设置掌握程度为 60%', exact: true }).click();
+  await page.reload(); await resume(page).first().waitFor();
+  assert.equal(await resume(page).locator('h1').innerText(), '中文姓名');
+  await resume(page).locator('[data-section="skillList"]').click();
+  assert.equal(await resume(page).locator('[data-section="skillList"] .inline-field.is-empty').count(), 0);
+  assert.equal(await resume(page).locator('input[type="range"]').count(), 0);
+  await resume(page).locator('[data-section="skillList"] .skill-entry').first().getByRole('button', { name: '设置掌握程度为 60%', exact: true }).click();
   assert.equal((await config()).skillList[0].skill_level, 60);
-  const awardSection = page.locator('[data-section="awardList"]');
+  const awardSection = resume(page).locator('[data-section="awardList"]');
   await awardSection.locator('.add-entry').click();
   const newAward = awardSection.locator('.resume-entry').last();
   await newAward.getByRole('button', { name: '编辑奖项内容', exact: true }).click();
@@ -76,11 +77,11 @@ try {
 
   await keyboardMove(page.getByRole('button', { name: '拖动教育背景', exact: true }));
   assert.equal((await config()).sectionOrder[0], 'workList');
-  await keyboardMove(page.locator('[data-section="skillList"] .drag-handle').first());
+  await keyboardMove(resume(page).locator('[data-section="skillList"] .drag-handle').first());
   assert.equal((await config()).skillList[0].skill_name, 'React');
-  const handles = page.locator('[data-section="skillList"] .drag-handle');
+  const handles = resume(page).locator('[data-section="skillList"] .drag-handle');
   await handles.first().scrollIntoViewIfNeeded();
-  await page.locator('[data-section="skillList"] .entry-sortable').first().hover();
+  await resume(page).locator('[data-section="skillList"] .entry-sortable').first().hover();
   const a = await handles.first().boundingBox(); const b = await handles.nth(1).boundingBox();
   await page.mouse.move(a.x + 10, a.y + 10); await page.mouse.down();
   await page.mouse.move(a.x + 10, a.y + 18, { steps: 3 }); await frames();
@@ -94,21 +95,21 @@ try {
   await page.getByRole('button', { name: '添加区块', exact: true }).last().click();
   const custom = (await config()).customSections[0].id;
   await edit('标题', '论文一');
-  await page.locator(`[data-section="${custom}"]`).getByRole('button', { name: '添加条目', exact: true }).click();
+  await resume(page).locator(`[data-section="${custom}"]`).getByRole('button', { name: '添加条目', exact: true }).click();
   assert.equal((await config()).customSections[0].items.length, 2);
   await page.getByRole('button', { name: '隐藏研究成果', exact: true }).click();
-  assert.equal(await page.locator(`[data-section="${custom}"]`).count(), 0);
+  assert.equal(await resume(page).locator(`[data-section="${custom}"]`).count(), 0);
   await page.getByRole('button', { name: '显示研究成果', exact: true }).click();
-  assert.equal(await page.locator(`[data-section="${custom}"]`).count(), 1);
-  await page.locator(`[data-section="${custom}"]`).getByRole('button', { name: '删除条目', exact: true }).last().click();
+  assert.equal(await resume(page).locator(`[data-section="${custom}"]`).count(), 1);
+  await resume(page).locator(`[data-section="${custom}"]`).getByRole('button', { name: '删除条目', exact: true }).last().click();
   assert.equal((await config()).customSections[0].items.length, 1);
   await page.getByRole('button', { name: '添加区块', exact: true }).click();
   await page.locator('#new-section-title').fill('兴趣方向'); await page.locator('#new-section-type').selectOption('text');
   await page.getByRole('button', { name: '添加区块', exact: true }).last().click();
   const textId = (await config()).customSections[1].id;
-  await page.locator(`[data-section="${textId}"]`).getByRole('button', { name: '编辑内容', exact: true }).click();
+  await resume(page).locator(`[data-section="${textId}"]`).getByRole('button', { name: '编辑内容', exact: true }).click();
   await field('内容').fill('图形学与可视化'); await page.locator('.brand-name').click();
-  assert.equal(await page.locator(`[data-section="${textId}"]`).getByRole('button', { name: '添加条目', exact: true }).count(), 0);
+  assert.equal(await resume(page).locator(`[data-section="${textId}"]`).getByRole('button', { name: '添加条目', exact: true }).count(), 0);
   await page.getByRole('button', { name: '删除兴趣方向', exact: true }).click();
   assert.equal((await config()).customSections.length, 1);
   console.log('PASS custom list / text section / show-hide / delete');
@@ -127,8 +128,8 @@ try {
 
   await page.getByRole('button', { name: '预览', exact: true }).click();
   assert.equal(await page.locator('.editor-sidebar').count(), 0);
-  assert.equal(await page.locator('.resume-content .inline-field').count(), 0);
-  assert.equal(await page.locator('.resume-content .drag-handle').count(), 0);
+  assert.equal(await resume(page).locator('.inline-field').count(), 0);
+  assert.equal(await resume(page).locator('.drag-handle').count(), 0);
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出 JSON', exact: true }).click();
@@ -152,14 +153,14 @@ try {
   }, sharedPayload);
   assert.equal(new URL(shareUrl).searchParams.get('mode'), 'read');
   const localBeforeShare = await config();
-  await page.goto(shareUrl); await page.locator('.resume-content').waitFor();
-  assert.equal(await page.locator('.resume-content h1').innerText(), '分享用户');
+  await page.goto(shareUrl); await resume(page).first().waitFor();
+  assert.equal(await resume(page).locator('h1').innerText(), '分享用户');
   assert.deepEqual(await config(), localBeforeShare);
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await edit('姓名', '分享副本');
   assert.equal(new URL(page.url()).searchParams.has('data'), false);
-  await page.reload(); await page.locator('.resume-content').waitFor();
-  assert.equal(await page.locator('.resume-content h1').innerText(), '分享副本');
+  await page.reload(); await resume(page).first().waitFor();
+  assert.equal(await resume(page).locator('h1').innerText(), '分享副本');
   console.log('PASS share URL / local draft isolation / editable share copy');
 
   await mkdir('.cache/editor-qa', { recursive: true });
@@ -169,9 +170,9 @@ try {
   assert.equal(await page.locator('.app-header').isVisible(), false);
   assert.equal(await page.locator('.editor-sidebar').isVisible(), false);
   assert.equal(await page.locator('.drag-handle').first().isVisible(), false);
-  assert.equal(await page.locator('.resume-content .is-empty').count() === 0 || !(await page.locator('.resume-content .is-empty').first().isVisible()), true);
+  assert.equal(await resume(page).locator('.is-empty').count() === 0 || !(await resume(page).locator('.is-empty').first().isVisible()), true);
   await page.emulateMedia({ media: 'screen' });
-  await page.locator('.resume-content').getByRole('button', { name: '编辑姓名', exact: true }).click();
+  await resume(page).getByRole('button', { name: '编辑姓名', exact: true }).click();
   await field('姓名').fill('打印前自动提交');
   await page.emulateMedia({ media: null });
   await page.pdf({ path: '.cache/editor-qa/resume.pdf', preferCSSPageSize: true });
@@ -180,24 +181,24 @@ try {
   for (const width of [1280, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 }); await frames();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `overflow at ${width}`);
-    const overflowingText = await page.locator('.resume-content .resume-field').evaluateAll(nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent));
+    const overflowingText = await resume(page).locator('.resume-field').evaluateAll(nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent));
     assert.deepEqual(overflowingText, [], `text overflow at ${width}`);
-    if (width < 768) assert.equal(await page.locator('.resume-content .inline-field').count(), 0);
+    if (width < 768) assert.equal(await resume(page).locator('.inline-field').count(), 0);
     await page.screenshot({ path: `.cache/editor-qa/width-${width}.png`, fullPage: true });
   }
   console.log('PASS print control isolation / PDF / responsive widths 320-1440');
 
   const corrupt = await browser.newContext();
   await corrupt.addInitScript(key => localStorage.setItem(key, '{broken'), key);
-  const corruptPage = await corrupt.newPage(); await corruptPage.goto(base); await corruptPage.locator('.resume-content').waitFor();
-  assert.equal(await corruptPage.locator('.resume-content h1').innerText(), '姓名');
+  const corruptPage = await corrupt.newPage(); await corruptPage.goto(base); await resume(corruptPage).first().waitFor();
+  assert.equal(await resume(corruptPage).locator('h1').innerText(), '姓名');
   assert.equal(await corruptPage.evaluate(key => localStorage.getItem(key), key), '{broken');
   await corrupt.close();
   const blocked = await browser.newContext();
   await blocked.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); }; });
-  const blockedPage = await blocked.newPage(); await blockedPage.goto(base); await blockedPage.locator('.resume-content').waitFor();
+  const blockedPage = await blocked.newPage(); await blockedPage.goto(base); await resume(blockedPage).first().waitFor();
   await blockedPage.getByRole('button', { name: '编辑姓名', exact: true }).click();
-  await blockedPage.locator('.resume-content input').first().fill('无法保存'); await blockedPage.locator('.resume-content input').first().press('Enter');
+  await resume(blockedPage).locator('input').first().fill('无法保存'); await resume(blockedPage).locator('input').first().press('Enter');
   await blockedPage.getByText('保存失败，请导出 JSON', { exact: true }).waitFor();
   await blocked.close();
   assert.deepEqual(errors, []);

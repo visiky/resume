@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CalendarDays, Globe, Mail, MapPin, Phone, Plus, Star, Trash2 } from 'lucide-react';
 import { InlineField } from '@/components/editor/inline-field';
 import { SortableList } from '@/components/editor/sortable-list';
@@ -31,6 +31,9 @@ const hasText = (value: unknown) => fieldText(value).trim() !== '';
 const hasEntryContent = (item: Entry) => Object.entries(item).some(
   ([key, value]) => key !== 'id' && key !== 'skill_level' && hasText(value)
 );
+
+type PageSection = { id: string; entryIds: string[] };
+type PagePlan = { profile: boolean; sections: PageSection[] };
 
 function SkillRating({ level, editing, onChange }: {
   level: number;
@@ -120,9 +123,17 @@ function ResumeEntry({ config, section, item, editing, variant, onUpdate }: {
 
 export function ResumeDocument({ value, theme, variant, editing = false,
   onUpdate = () => {}, selected = '', onSelect }: ResumeProps & { variant: TemplateId }) {
+  const measureRef = useRef<HTMLElement>(null);
+  const [pageState, setPageState] = useState<{ key: string; pages: PagePlan[] }>();
   const order = sectionOrder(value).filter(id => !sectionHidden(value, id)
     && (sectionHasContent(value, id) || (editing && selected === id)));
+  const pageKey = useMemo(() => JSON.stringify({ value, theme, variant, editing }), [value, theme, variant, editing]);
   const profile = value.profile ?? { name: '' };
+  const style = { '--resume-color': theme.color, '--resume-tag': theme.tagColor } as CSSProperties;
+  const articleClass = `resume-content ${variant}-resume ${editing ? 'is-editing' : ''}`;
+  const sectionItems = (id: string, ids?: string[]) => entries(value, id).filter(item => (editing || hasEntryContent(item))
+    && (!ids || ids.includes(item.id)));
+  const isSingle = (id: string) => id === 'aboutme' || value.customSections?.find(section => section.id === id)?.type === 'text';
   const profileField = (key: keyof typeof profile, label: string, className = '') => (
     <InlineField value={profile[key]} label={label} className={className} editing={editing}
       linkKind={key === 'email' || key === 'mobile' ? key : ['github', 'zhihu'].includes(key) ? 'url' : undefined}
@@ -147,39 +158,37 @@ export function ResumeDocument({ value, theme, variant, editing = false,
     {value.avatar?.src && !value.avatar.hidden && <img className={`resume-avatar ${value.avatar.shape === 'square' ? 'square' : ''}`}
       src={value.avatar.src} alt={profile.name || '头像'} />}
   </header>;
-
+  const sectionHeading = (id: string) => <h2><InlineField label="区块标题" value={sectionTitle(value, id)} editing={editing}
+    onChange={title => onUpdate(config => setSectionTitle(config, id, title))} />
+    {editing && !isSingle(id) && <button type="button" className="add-entry icon-button no-print"
+      aria-label="添加条目" title="添加条目" onClick={() => onUpdate(config => addEntry(config, id))}><Plus size={14} /></button>}
+  </h2>;
+  const sectionClass = (id: string) => `resume-section ${editing && selected === id ? 'is-selected' : ''} ${sectionHasContent(value, id) ? '' : 'empty-section'} ${['workExpList', 'projectList'].includes(id) ? 'experience-section' : ''}`;
+  const renderEntry = (id: string, item: Entry) => <ResumeEntry key={item.id} config={value} section={id} item={item}
+    editing={editing} variant={variant} onUpdate={onUpdate} />;
+  const renderSection = (id: string, ids?: string[]) => {
+    const items = sectionItems(id, ids);
+    return <section key={id} data-section={id} className={sectionClass(id)} onClick={() => onSelect?.(id)}>
+      {sectionHeading(id)}
+      <SortableList ids={items.map(item => item.id)} enabled={editing && !isSingle(id)}
+        label={() => `${sectionTitle(value, id)}条目`} onMove={(from, to) => onUpdate(config => {
+          const list = entries(config, id);
+          return setEntries(config, id, moveItem(list, list.findIndex(item => item.id === from), list.findIndex(item => item.id === to)));
+        })}>
+        {entryId => renderEntry(id, items.find(item => item.id === entryId)!)}
+      </SortableList>
+    </section>;
+  };
   const sections = (ids: string[]) => <div className="resume-sections">
     <SortableList ids={ids} enabled={editing} kind="section-sortable" label={id => sectionTitle(value, id)}
       onMove={(from, to) => onUpdate(config => {
         const all = sectionOrder(config);
         return { ...config, sectionOrder: moveItem(all, all.indexOf(from), all.indexOf(to)) };
       })}>
-      {id => {
-        const items = entries(value, id).filter(item => editing || hasEntryContent(item));
-        const single = id === 'aboutme' || value.customSections?.find(section => section.id === id)?.type === 'text';
-        return <section data-section={id} className={`resume-section ${editing && selected === id ? 'is-selected' : ''} ${sectionHasContent(value, id) ? '' : 'empty-section'} ${['workExpList', 'projectList'].includes(id) ? 'experience-section' : ''}`}
-          onClick={() => onSelect?.(id)}>
-          <h2><InlineField label="区块标题" value={sectionTitle(value, id)} editing={editing}
-            onChange={title => onUpdate(config => setSectionTitle(config, id, title))} />
-            {editing && !single && <button type="button" className="add-entry icon-button no-print"
-              aria-label="添加条目" title="添加条目" onClick={() => onUpdate(config => addEntry(config, id))}><Plus size={14} /></button>}
-          </h2>
-          <SortableList ids={items.map(item => item.id)} enabled={editing && !single}
-            label={() => `${sectionTitle(value, id)}条目`} onMove={(from, to) => onUpdate(config => {
-              const list = entries(config, id);
-              return setEntries(config, id, moveItem(list, list.findIndex(item => item.id === from), list.findIndex(item => item.id === to)));
-            })}>
-            {entryId => <ResumeEntry config={value} section={id} item={items.find(item => item.id === entryId)!}
-              editing={editing} variant={variant} onUpdate={onUpdate} />}
-          </SortableList>
-        </section>;
-      }}
+      {id => renderSection(id)}
     </SortableList>
   </div>;
-
-  return <article className={`resume-content ${variant}-resume ${editing ? 'is-editing' : ''}`}
-    style={{ '--resume-color': theme.color, '--resume-tag': theme.tagColor } as CSSProperties}
-    aria-label="简历画布" data-template={variant}>
+  const renderContinuous = () => <article className={articleClass} style={style} aria-label="简历画布" data-template={variant}>
     {variant === 'template1' ? <div className="resume-columns">
       <div className="resume-sidebar-column" data-column="sidebar">
         {profileHeader}{sections(order.filter(id => sectionColumn(value, id) === 'sidebar'))}
@@ -189,4 +198,92 @@ export function ResumeDocument({ value, theme, variant, editing = false,
       </div>
     </div> : <>{profileHeader}{sections(order)}</>}
   </article>;
+
+  const paginated = variant !== 'template1';
+  useLayoutEffect(() => {
+    if (!paginated || !measureRef.current) return;
+    const document = measureRef.current;
+    const pageStyle = getComputedStyle(document);
+    const pageHeight = parseFloat(pageStyle.minHeight);
+    const capacity = pageHeight - parseFloat(pageStyle.paddingTop) - parseFloat(pageStyle.paddingBottom);
+    if (!Number.isFinite(capacity) || capacity <= 0) return;
+    const nodes = [...document.querySelectorAll<HTMLElement>('[data-page-block]')];
+    const headerHeights = new Map<string, number>();
+    for (const node of nodes) {
+      if (node.dataset.heading !== 'true' || !node.dataset.section) continue;
+      const entry = node.querySelector<HTMLElement>('[data-page-entry]');
+      headerHeights.set(node.dataset.section, entry
+        ? entry.getBoundingClientRect().top - node.getBoundingClientRect().top
+        : node.getBoundingClientRect().height);
+    }
+    const pages: PagePlan[] = [{ profile: false, sections: [] }];
+    let page = pages[0];
+    let previousBottom = 0;
+    for (const [index, node] of nodes.entries()) {
+      const rect = node.getBoundingClientRect();
+      const section = node.dataset.section;
+      const entryId = node.dataset.entry;
+      const hasHeading = node.dataset.heading === 'true';
+      const add = (target: PagePlan) => {
+        if (!section) { target.profile = true; return; }
+        const segment = target.sections.at(-1);
+        if (segment?.id === section) segment.entryIds.push(entryId!);
+        else target.sections.push({ id: section, entryIds: [entryId!] });
+      };
+      const needsHeading = (target: PagePlan) => !!section && (hasHeading || target.sections.at(-1)?.id !== section);
+      const gap = index ? Math.max(0, rect.top - previousBottom) : 0;
+      const size = (target: PagePlan, includeGap: boolean) => rect.height + (includeGap ? gap : 0)
+        + (needsHeading(target) && !hasHeading ? headerHeights.get(section!) ?? 0 : 0);
+      const currentUsed = (page as PagePlan & { used?: number }).used ?? 0;
+      if (currentUsed > 0 && currentUsed + size(page, true) > capacity) {
+        page = { profile: false, sections: [] };
+        pages.push(page);
+      }
+      const used = (page as PagePlan & { used?: number }).used ?? 0;
+      (page as PagePlan & { used?: number }).used = used + size(page, used > 0);
+      add(page);
+      previousBottom = rect.bottom;
+    }
+    for (const page of pages) delete (page as PagePlan & { used?: number }).used;
+    setPageState(current => current?.key === pageKey && JSON.stringify(current.pages) === JSON.stringify(pages)
+      ? current : { key: pageKey, pages });
+  }, [pageKey, paginated]);
+
+  if (!paginated) return renderContinuous();
+
+  const measure = <article ref={measureRef} className={`${articleClass} resume-measure`} style={style}
+    aria-hidden="true" data-template={variant}>
+    <div data-page-block>{profileHeader}</div>
+    {order.map(id => {
+      const items = sectionItems(id);
+      return <section key={id} className={sectionClass(id)}>
+        <div data-page-block data-section={id} data-entry={items[0]?.id} data-heading="true">
+          {sectionHeading(id)}
+          {items[0] && <div data-page-entry>{renderEntry(id, items[0])}</div>}
+        </div>
+        {items.slice(1).map(item => <div key={item.id} data-page-block data-section={id} data-entry={item.id}>
+          {renderEntry(id, item)}
+        </div>)}
+      </section>;
+    })}
+  </article>;
+  // Keep the previous page plan mounted while the next layout measurement runs.
+  // This preserves focused inline editors as their values change.
+  const pages = pageState?.pages ?? [];
+  const renderPageSections = (page: PagePlan) => editing
+    ? <SortableList ids={page.sections.map(section => section.id)} enabled kind="section-sortable" label={id => sectionTitle(value, id)}
+      onMove={(from, to) => onUpdate(config => {
+        const all = sectionOrder(config);
+        return { ...config, sectionOrder: moveItem(all, all.indexOf(from), all.indexOf(to)) };
+      })}>
+      {id => renderSection(id, page.sections.find(section => section.id === id)?.entryIds)}
+    </SortableList>
+    : page.sections.map(section => renderSection(section.id, section.entryIds));
+  return <>{measure}{pages.length > 0 && <div className="resume-pages" aria-label="A4 简历预览">
+    {pages.map((page, index) => <article key={index} className={`${articleClass} resume-page`} style={style}
+      aria-label={`简历第 ${index + 1} 页`} data-template={variant}>
+      {page.profile && profileHeader}
+      {renderPageSections(page)}
+    </article>)}
+  </div>}</>;
 }
