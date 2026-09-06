@@ -46,9 +46,12 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
 .resume-field.skill-copy, .inline-active.skill-copy { width: 100%; font-size: 13px; font-weight: 400; line-height: 1.55; }
 .resume-field.entry-subtitle { color: #85888e; font-size: 11px; font-weight: 400; }
 .resume-field.entry-time, .inline-active.entry-time { color: #8a8d93; font-size: 11px; max-width: 180px; }
+.resume-section[data-section="awardList"] .resume-field.entry-time,
+.resume-section[data-section="awardList"] .inline-active.entry-time { max-width: 280px; }
 .resume-field.entry-role, .inline-active.entry-role { padding: 0 6px; color: #fff; background: var(--resume-tag); font-size: 11px; border-radius: 2px; max-width: 150px; }
 .resume-field.entry-meta { color: #71757b; font-size: 12px; }
 .resume-field.entry-description { margin-top: 4px; }
+.resume-section[data-section="awardList"] .resume-entry { padding-bottom: 6px; }
 .skill-level { position: relative; flex-shrink: 0; align-self: center; }
 .skill-stars { display: flex; justify-content: flex-end; gap: 2px; width: 68px; color: #dce0e4; }
 .skill-stars > span, .skill-star-button { position: relative; display: block; flex: 0 0 12px; width: 12px; height: 12px; }
@@ -80,15 +83,15 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
 .section-sortable:hover > .drag-handle, .entry-sortable:hover > .drag-handle,
 .section-sortable:focus-within > .drag-handle, .entry-sortable:focus-within > .drag-handle,
 .section-sortable:has(> .is-selected) > .drag-handle,
-.resume-section.is-selected > .add-entry, .resume-section:hover > .add-entry,
+.resume-section.is-selected h2 > .add-entry, .resume-section:hover h2 > .add-entry,
 .resume-section.is-selected .remove-entry,
-.resume-section:focus-within > .add-entry,
+.resume-section:focus-within h2 > .add-entry,
 .resume-entry:hover > .remove-entry, .resume-entry:focus-within > .remove-entry {
   opacity: 1;
   pointer-events: auto;
 }
-.resume-content .add-entry { position: absolute; right: -4px; top: 0; width: 25px; height: 25px; }
-.remove-entry { position: absolute; right: -24px; top: 0; width: 23px; height: 23px; }
+.resume-section h2 > .add-entry { position: static; flex-shrink: 0; width: 25px; height: 25px; margin-left: auto; opacity: .55; pointer-events: auto; }
+.remove-entry { position: absolute; right: -24px; top: 0; z-index: 2; width: 23px; height: 23px; }
 .resume-content .icon-button { background: #fff; color: #8a98a8; }
 .resume-content .icon-button:hover { color: #3b638f; background: #edf3fa; }
 .is-editing .resume-section.is-selected::before,
@@ -139,6 +142,8 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
   .profile-contacts { grid-template-columns: minmax(0, 1fr); }
   .entry-heading { gap: 4px 8px; }
   .resume-field.entry-time { max-width: 145px; }
+  .resume-section[data-section="awardList"] .resume-field.entry-time,
+  .resume-section[data-section="awardList"] .inline-active.entry-time { max-width: 145px; }
   .template1-resume { padding: 0; }
   .resume-columns { display: block; min-height: 0; }
   .resume-sidebar-column, .resume-main-column { padding: 25px 24px; }

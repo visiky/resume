@@ -59,6 +59,19 @@ try {
   assert.equal(await page.locator('.resume-content input[type="range"]').count(), 0);
   await page.locator('[data-section="skillList"] .skill-entry').first().getByRole('button', { name: '设置掌握程度为 60%', exact: true }).click();
   assert.equal((await config()).skillList[0].skill_level, 60);
+  const awardSection = page.locator('[data-section="awardList"]');
+  await awardSection.locator('.add-entry').click();
+  const newAward = awardSection.locator('.resume-entry').last();
+  await newAward.getByRole('button', { name: '编辑奖项内容', exact: true }).click();
+  await newAward.locator('input.inline-input').fill('新增奖项');
+  await newAward.getByRole('button', { name: '编辑获奖时间', exact: true }).click();
+  await field('获奖时间').fill('每周一上午，每周二全天，每周三上午，每周四全天');
+  await page.locator('.brand-name').click();
+  const awardItems = (await config()).awardList;
+  assert.equal(awardItems.at(-1).award_info, '新增奖项');
+  assert.equal(awardItems.at(-1).award_time, '每周一上午，每周二全天，每周三上午，每周四全天');
+  const awardHeadingHeights = await awardSection.locator('.entry-heading').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+  assert.equal(awardHeadingHeights.every(height => height < 30), true, 'long award times should stay on one compact row');
   console.log('PASS inline edit / Escape / blur / multiline / IME / reload');
 
   await keyboardMove(page.getByRole('button', { name: '拖动教育背景', exact: true }));

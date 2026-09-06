@@ -100,9 +100,9 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 .field-stack { display: flex; flex-direction: column; gap: 15px; }
 .field-stack label, .detail-group label { color: #7d8796; font-size: 11px; font-weight: 400; }
 .field-stack input:not([type=checkbox]), .field-stack textarea, .detail-group input { font-size: 12px; box-shadow: none; border-color: #e0e5eb; }
-.entry-details { margin-top: 17px; padding-top: 14px; border-top: 1px solid #e9edf2; }
+.entry-details { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e9edf2; }
 .entry-details > summary { font-size: 12px; color: #606d7f; overflow-wrap: anywhere; }
-.entry-details > .field-stack { padding-top: 16px; }
+.entry-details > .field-stack { padding-top: 11px; }
 .text-button { display: flex; gap: 6px; align-items: center; margin-top: 15px; font-size: 12px; color: #6a82a0; }
 .danger:hover, .text-button.danger { color: #b86a6a; }
 .add-section-form { display: flex; flex-direction: column; gap: 9px; padding-top: 17px; }

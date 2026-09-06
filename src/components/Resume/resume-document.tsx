@@ -62,7 +62,8 @@ function ResumeEntry({ config, section, item, editing, variant, onUpdate }: {
   // Empty optional fields stay in the sidebar. Showing every placeholder when a
   // section is selected makes compact entries, especially skills, look sparse.
   const showEmpty = editing && !hasEntryContent(item);
-  const present = (key: string) => fields.some(field => field.attributeId === key) && (showEmpty || hasText(item[key]));
+  const present = (key: string) => fields.some(field => field.attributeId === key)
+    && (showEmpty || hasText(item[key]) || (editing && timeKeys.includes(key)));
   const compactSkill = section === 'skillList' && variant !== 'template1';
   const skillPrimaryKey = section === 'skillList' && (compactSkill || !hasText(item.skill_name))
     ? (hasText(item.skill_desc) ? 'skill_desc' : 'skill_name')
@@ -159,7 +160,10 @@ export function ResumeDocument({ value, theme, variant, editing = false,
         return <section data-section={id} className={`resume-section ${editing && selected === id ? 'is-selected' : ''} ${sectionHasContent(value, id) ? '' : 'empty-section'} ${['workExpList', 'projectList'].includes(id) ? 'experience-section' : ''}`}
           onClick={() => onSelect?.(id)}>
           <h2><InlineField label="区块标题" value={sectionTitle(value, id)} editing={editing}
-            onChange={title => onUpdate(config => setSectionTitle(config, id, title))} /></h2>
+            onChange={title => onUpdate(config => setSectionTitle(config, id, title))} />
+            {editing && !single && <button type="button" className="add-entry icon-button no-print"
+              aria-label="添加条目" title="添加条目" onClick={() => onUpdate(config => addEntry(config, id))}><Plus size={14} /></button>}
+          </h2>
           <SortableList ids={items.map(item => item.id)} enabled={editing && !single}
             label={() => `${sectionTitle(value, id)}条目`} onMove={(from, to) => onUpdate(config => {
               const list = entries(config, id);
@@ -168,8 +172,6 @@ export function ResumeDocument({ value, theme, variant, editing = false,
             {entryId => <ResumeEntry config={value} section={id} item={items.find(item => item.id === entryId)!}
               editing={editing} variant={variant} onUpdate={onUpdate} />}
           </SortableList>
-          {editing && !single && <button type="button" className="add-entry icon-button no-print"
-            aria-label="添加条目" title="添加条目" onClick={() => onUpdate(config => addEntry(config, id))}><Plus size={14} /></button>}
         </section>;
       }}
     </SortableList>

@@ -25,3 +25,5 @@ tmp/
 temp/
 *.tmp
 .vercel
+
+test.json

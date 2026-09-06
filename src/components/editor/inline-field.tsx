@@ -17,11 +17,13 @@ export function InlineField({ value, label, editing, multiline, minRows = 3, cla
   const [active, setActive] = useState(false);
   const [draft, setDraft] = useState(text);
   const done = useRef(false);
+  const initial = useRef(text);
   const trigger = useRef<HTMLButtonElement>(null);
   const finish = (cancel = false) => {
     if (done.current) return;
     done.current = true;
-    if (!cancel && draft !== text) onChange(draft);
+    if (cancel && draft !== initial.current) onChange(initial.current);
+    else if (!cancel && draft !== text) onChange(draft);
     setActive(false);
   };
   const keyboard = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -43,7 +45,10 @@ export function InlineField({ value, label, editing, multiline, minRows = 3, cla
     const props = {
       'aria-label': label, value: draft, autoFocus: true,
       onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => e.target.select(),
-      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value),
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        setDraft(e.target.value);
+        onChange(e.target.value);
+      },
       onBlur: () => finish(), onKeyDown: keyboard,
       className: `inline-input ${className}`,
     };
@@ -53,7 +58,12 @@ export function InlineField({ value, label, editing, multiline, minRows = 3, cla
     </span>;
   }
   return <button ref={trigger} type="button" className={`inline-field resume-field ${className} ${text.trim() ? '' : 'is-empty'}`}
-    aria-label={`编辑${label}`} onClick={() => { done.current = false; setDraft(text); setActive(true); }}>
+    aria-label={`编辑${label}`} onClick={() => {
+      done.current = false;
+      initial.current = text;
+      setDraft(text);
+      setActive(true);
+    }}>
     {text.trim() ? text : label}
   </button>;
 }
