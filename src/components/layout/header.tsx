@@ -6,9 +6,10 @@ export function Header({ mode, onModeChange, mobile, status, sidebarOpen, onTogg
   mode: ResumeMode; onModeChange: (mode: ResumeMode) => void; mobile: boolean; status: string;
   sidebarOpen: boolean; onToggleSidebar: () => void; children?: ReactNode;
 }) {
+  const saveError = status.includes('失败') || status.includes('冲突');
   return <header className="app-header no-print">
     <div className="brand-group"><span className="brand-mark"><FileText size={19} /></span><span className="brand-name">简历工作台</span>
-      <span className={`save-status ${status.includes('失败') ? 'save-error' : ''}`} role="status">{status}</span>
+      <span className={`save-status ${saveError ? 'save-error' : ''}`} role="status">{status}</span>
     </div>
     {!mobile && <div className="mode-controls">
       {mode === 'edit' && <button type="button" className="icon-button sidebar-toggle" aria-label={sidebarOpen ? '收起侧栏' : '展开侧栏'} title={sidebarOpen ? '收起侧栏' : '展开侧栏'} onClick={onToggleSidebar}>{sidebarOpen ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}</button>}

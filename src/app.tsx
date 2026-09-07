@@ -13,7 +13,7 @@ import { getWindowQuery, setQueryParam, type ResumeMode } from '@/lib/query';
 import { loadResume } from '@/lib/load-resume';
 import { normalizeLoadedData } from '@/lib/normalize';
 import { decompressShare } from '@/lib/share';
-import { readDraft, saveDraft } from '@/lib/draft';
+import { DRAFT_KEY, readDraft, saveDraft } from '@/lib/draft';
 import type { ConfigUpdate } from '@/lib/resume-model';
 import { DEFAULT_THEME, type ResumeConfig, type ThemeConfig } from '@/types/resume';
 
@@ -35,6 +35,7 @@ export function App() {
   const latestDraft = useRef<{ config?: ResumeConfig; theme: ThemeConfig }>({ theme: DEFAULT_THEME });
   const saveTimer = useRef<number>();
   const savePending = useRef(false);
+  const draftConflict = useRef(false);
   const shareDataPresent = useRef(Boolean(query.data));
   const editing = mode === 'edit' && !mobile;
   latestDraft.current = { config, theme };
@@ -48,6 +49,7 @@ export function App() {
     try {
       saveDraft(window.localStorage, latestDraft.current.config, latestDraft.current.theme);
       savePending.current = false;
+      setDirty(false);
       if (announce) setStatus('已自动保存');
     } catch {
       if (announce) setStatus('保存失败，请导出 JSON');
@@ -107,8 +109,36 @@ export function App() {
   }, [query]);
 
   useEffect(() => {
+    const syncDraft = (event: StorageEvent) => {
+      if (event.key !== DRAFT_KEY || !event.newValue) return;
+      if (savePending.current) {
+        if (saveTimer.current !== undefined) {
+          window.clearTimeout(saveTimer.current);
+          saveTimer.current = undefined;
+        }
+        savePending.current = false;
+        draftConflict.current = true;
+        setStatus('草稿冲突：另一标签页已有更新，请导出当前内容或刷新');
+        return;
+      }
+      try {
+        const draft = readDraft(window.localStorage);
+        if (!draft) return;
+        setConfig(draft.config);
+        setTheme(draft.theme ?? DEFAULT_THEME);
+        setDirty(false);
+        setStatus('已同步另一标签页的草稿');
+      } catch {
+        toast.error('另一标签页的草稿无法读取，当前内容未更改');
+      }
+    };
+    window.addEventListener('storage', syncDraft);
+    return () => window.removeEventListener('storage', syncDraft);
+  }, []);
+
+  useEffect(() => {
     // Reading a share never overwrites the visitor's local draft.
-    if (!dirty || !config) return;
+    if (!dirty || !config || draftConflict.current) return;
     savePending.current = true;
     setStatus('有未保存更改');
     if (saveTimer.current !== undefined) window.clearTimeout(saveTimer.current);
@@ -122,12 +152,16 @@ export function App() {
   }, [config, theme, dirty, flushDraft]);
 
   const markChanged = useCallback(() => {
-    savePending.current = true;
-    setStatus('有未保存更改');
     if (shareDataPresent.current) {
       setQueryParam('data', undefined);
       shareDataPresent.current = false;
     }
+    if (draftConflict.current) {
+      setStatus('草稿冲突：另一标签页已有更新，请导出当前内容或刷新');
+      return;
+    }
+    savePending.current = true;
+    setStatus('有未保存更改');
     setDirty(true);
   }, []);
   const onUpdate = useCallback<ConfigUpdate>(update => {

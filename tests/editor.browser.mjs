@@ -247,6 +247,37 @@ try {
   await recovering.close();
   console.log('PASS temporary draft save failure recovers on pagehide');
 
+  const multiTab = await browser.newContext();
+  const primaryTab = await multiTab.newPage();
+  const secondaryTab = await multiTab.newPage();
+  await secondaryTab.addInitScript(key => {
+    const setItem = Storage.prototype.setItem;
+    window.__allowDraftWrite = false;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key && !window.__allowDraftWrite) throw new DOMException('temporary', 'QuotaExceededError');
+      return setItem.call(this, name, value);
+    };
+  }, key);
+  await primaryTab.goto(base); await secondaryTab.goto(base);
+  const secondaryResume = resume(secondaryTab);
+  await secondaryResume.getByRole('button', { name: '编辑姓名', exact: true }).click();
+  const secondaryName = secondaryResume.getByRole('textbox', { name: '姓名', exact: true });
+  await secondaryName.fill('第二个标签页'); await secondaryName.press('Enter');
+  await secondaryTab.getByText('保存失败，请导出 JSON', { exact: true }).waitFor();
+  const primaryResume = resume(primaryTab);
+  await primaryResume.getByRole('button', { name: '编辑姓名', exact: true }).click();
+  const primaryName = primaryResume.getByRole('textbox', { name: '姓名', exact: true });
+  await primaryName.fill('第一个标签页'); await primaryName.press('Enter');
+  await primaryTab.getByText('已自动保存', { exact: true }).waitFor();
+  await secondaryTab.getByText('草稿冲突：另一标签页已有更新，请导出当前内容或刷新', { exact: true }).waitFor({ timeout: 3_000 });
+  await secondaryTab.evaluate(() => {
+    window.__allowDraftWrite = true;
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  });
+  assert.equal(await primaryTab.evaluate(key => JSON.parse(localStorage.getItem(key)).data.profile.name, key), '第一个标签页');
+  await multiTab.close();
+  console.log('PASS draft conflict pauses the stale tab');
+
   const multipage = await browser.newContext({ viewport: { width: 1440, height: 3000 } });
   const jobs = Array.from({ length: 18 }, (_, index) => ({ id: `job-${index}`, company_name: `公司 ${index}`, department_name: '研发部', work_time: ['2020', '至今'], work_desc: '负责业务开发、测试与持续交付，完成关键指标优化。' }));
   await multipage.addInitScript(({ key, data }) => {
