@@ -13,14 +13,13 @@ import {
 } from './share';
 
 describe('share links', () => {
-  it('builds a canonical URL without unrelated query parameters or fragments', () => {
+  it('keeps the share payload in the URL fragment', () => {
     const url = new URL(createShareUrl('compressed', {
       origin: 'https://resume.example',
       pathname: '/builder',
     }));
-    expect([...url.searchParams.keys()]).toEqual(['data', 'mode']);
-    expect(url.searchParams.get('mode')).toBe('read');
-    expect(url.hash).toBe('');
+    expect([...url.searchParams.keys()]).toEqual([]);
+    expect(url.hash).toBe('#data=compressed&mode=read');
   });
 
   it('rejects large embedded avatars before compression', () => {

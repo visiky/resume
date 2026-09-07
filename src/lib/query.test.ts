@@ -23,5 +23,7 @@ describe('parseQuery', () => {
       mode: 'edit',
       data: 'abc',
     });
+    expect(parseQuery('', '#data=abc&mode=read')).toEqual({ mode: 'read', data: 'abc' });
+    expect(parseQuery('?mode=edit', '#data=abc&mode=read')).toEqual({ mode: 'edit', data: 'abc' });
   });
 });

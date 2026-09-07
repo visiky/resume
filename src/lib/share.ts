@@ -41,8 +41,7 @@ export function validateSharePayload(payload: string): void {
 
 export function createShareUrl(compressed: string, location: Pick<Location, 'origin' | 'pathname'> = window.location): string {
   const url = new URL(location.pathname, location.origin);
-  url.searchParams.set('data', compressed);
-  url.searchParams.set('mode', 'read');
+  url.hash = new URLSearchParams({ data: compressed, mode: 'read' }).toString();
   const result = url.toString();
   if (result.length > MAX_SHARE_URL_LENGTH) throw new SharePayloadTooLargeError(result.length);
   return result;

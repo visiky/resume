@@ -168,9 +168,10 @@ try {
     return buildShareUrl(JSON.stringify(payload));
   }, sharedPayload);
   const parsedShare = new URL(shareUrl);
-  assert.deepEqual([...parsedShare.searchParams.keys()], ['data', 'mode']);
-  assert.equal(parsedShare.searchParams.get('mode'), 'read');
-  assert.equal(parsedShare.hash, '');
+  assert.deepEqual([...parsedShare.searchParams.keys()], []);
+  const shareFragment = new URLSearchParams(parsedShare.hash.slice(1));
+  assert.equal(shareFragment.get('mode'), 'read');
+  assert.ok(shareFragment.get('data'));
   const sharePolicy = await page.evaluate(async () => {
     const share = await import('/src/lib/share.ts');
     let avatarError = '';
@@ -189,6 +190,7 @@ try {
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await edit('姓名', '分享副本');
   assert.equal(new URL(page.url()).searchParams.has('data'), false);
+  assert.equal(new URL(page.url()).hash.includes('data='), false);
   await page.reload(); await resume(page).first().waitFor();
   assert.equal(await resume(page).locator('h1').innerText(), '分享副本');
   console.log('PASS share URL / local draft isolation / editable share copy');
