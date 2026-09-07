@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { fieldText, parseRange } from '@/lib/resume-model';
+import { optimizeAvatar } from '@/lib/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,7 +30,7 @@ export function Field({ field, value, onChange }: Props) {
   const id = useId();
   const isRange = field.attributeId === 'edu_time' || field.attributeId === 'work_time';
 
-  const onImageSelect = (file: File | undefined) => {
+  const onImageSelect = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setImageError('请选择图片文件');
@@ -40,13 +41,13 @@ export function Field({ field, value, onChange }: Props) {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
+    try {
+      const avatar = await optimizeAvatar(file);
       setImageError(null);
-      onChange(String(reader.result));
-    };
-    reader.onerror = () => setImageError('图片读取失败，请重试');
-    reader.readAsDataURL(file);
+      onChange(avatar);
+    } catch {
+      setImageError('头像压缩失败，请选择另一张图片');
+    }
   };
 
   return (
@@ -95,11 +96,12 @@ export function Field({ field, value, onChange }: Props) {
               accept="image/*"
               className="hidden"
               onChange={event => {
-                onImageSelect(event.target.files?.[0]);
+                void onImageSelect(event.target.files?.[0]);
                 event.target.value = '';
               }}
             />
           </div>
+          <p className="text-xs text-muted-foreground">本地图片会自动压缩，方便生成分享链接。</p>
           <Input
             id={id}
             value={String(value ?? '')}

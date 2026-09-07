@@ -121,10 +121,18 @@ try {
   await page.getByRole('tab', { name: '外观', exact: true }).click();
   await page.getByLabel('主题色', { exact: true }).fill('#16766b');
   assert.equal((await config()).theme.color, '#16766b');
-  await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'avatar.png', mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1cAAAAASUVORK5CYII=', 'base64') });
+  const avatarSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"><rect width="100%" height="100%" fill="#2f5785"/><!-- ${'x'.repeat(10_000)} --></svg>`;
+  await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'avatar.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(avatarSvg) });
   await page.waitForFunction(() => document.querySelector('.resume-avatar')?.naturalWidth > 0);
-  assert.equal((await config()).avatar.hidden, false);
+  const savedAvatar = (await config()).avatar;
+  assert.equal(savedAvatar.hidden, false);
+  assert.equal(savedAvatar.src.startsWith('data:image/jpeg;base64,'), true);
+  assert.ok(savedAvatar.src.length <= 4_000, 'local avatar stays small enough for a share link');
+  const avatarShareUrl = await page.evaluate(async key => {
+    const share = await import('/src/lib/share.ts');
+    return share.buildShareUrl(JSON.stringify(JSON.parse(localStorage.getItem(key)).data));
+  }, key);
+  assert.ok(avatarShareUrl.length <= 8_000, 'compressed local avatar can be shared');
   await page.getByRole('button', { name: '清除头像', exact: true }).click();
   assert.equal(await page.locator('.resume-avatar').count(), 0);
   await page.getByRole('tab', { name: '内容', exact: true }).click();

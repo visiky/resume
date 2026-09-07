@@ -1,9 +1,10 @@
 import jsonUrl from 'json-url';
+import { MAX_SHARE_DATA_AVATAR_LENGTH } from './avatar';
 
 const codec = jsonUrl('lzma');
 
 export const MAX_SHARE_URL_LENGTH = 8_000;
-export const MAX_SHARE_DATA_AVATAR_LENGTH = 64 * 1024;
+export { MAX_SHARE_DATA_AVATAR_LENGTH } from './avatar';
 
 export class ShareAvatarTooLargeError extends Error {
   constructor() {
