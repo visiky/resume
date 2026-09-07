@@ -37,7 +37,7 @@ export function ActionBar({ config, theme, onImport, onReset, editing }: {
       </div></details>
     </>}
     <button type="button" className="icon-button" aria-label="分享链接" title="分享链接" disabled={sharing} onClick={share}><Share2 size={17} /></button>
-    <button type="button" className="primary-button" onClick={() => window.print()}><FileDown size={16} /><span>导出 PDF</span></button>
+    <button type="button" className="primary-button" aria-label="导出 PDF" onClick={() => window.print()}><FileDown size={16} /><span>导出 PDF</span></button>
     <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" aria-label="导入简历文件" onChange={async e => {
       const file = e.target.files?.[0]; e.target.value = '';
       if (!file) return;

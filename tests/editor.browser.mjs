@@ -219,7 +219,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `overflow at ${width}`);
     const overflowingText = await resume(page).locator('.resume-field').evaluateAll(nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent));
     assert.deepEqual(overflowingText, [], `text overflow at ${width}`);
-    if (width < 768) assert.equal(await resume(page).locator('.inline-field').count(), 0);
+    if (width < 768) assert.ok(await resume(page).locator('.inline-field').count() > 0, `mobile editing at ${width}`);
     await page.screenshot({ path: `.cache/editor-qa/width-${width}.png`, fullPage: true });
   }
   console.log('PASS print control isolation / PDF / responsive widths 320-1440');
@@ -379,6 +379,25 @@ try {
 
   assert.deepEqual(errors, []);
   console.log('PASS corrupt draft recovery / quota warning / no browser errors');
+
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+  const mobilePage = await mobile.newPage(); await mobilePage.goto(base);
+  const mobileResume = resume(mobilePage); await mobileResume.first().waitFor();
+  await mobileResume.getByRole('button', { name: '编辑姓名', exact: true }).click();
+  const mobileName = mobileResume.getByRole('textbox', { name: '姓名', exact: true });
+  await mobileName.fill('移动端用户'); await mobileName.press('Enter');
+  await mobilePage.waitForFunction(key => {
+    const draft = localStorage.getItem(key);
+    return draft && JSON.parse(draft).data.profile.name === '移动端用户';
+  }, key);
+  assert.equal(await mobilePage.evaluate(key => JSON.parse(localStorage.getItem(key)).data.profile.name, key), '移动端用户');
+  const mobileDownload = mobilePage.waitForEvent('download');
+  await mobilePage.getByRole('button', { name: '导出 JSON', exact: true }).click();
+  assert.equal((await mobileDownload).suggestedFilename(), 'resume.json');
+  await mobilePage.setViewportSize({ width: 320, height: 844 });
+  assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await mobile.close();
+  console.log('PASS mobile edit / backup / narrow layout');
 } finally {
   await browser.close();
 }

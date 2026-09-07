@@ -136,6 +136,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
   .brand-mark { width: 26px; height: 28px; }
   .action-bar { gap: 3px; }
   .action-bar .primary-button { margin-left: 0; padding: 7px 9px; font-size: 11px; }
+  .action-bar .primary-button span { display: none; }
   .canvas-stage { padding: 0; }
   .canvas-meta { display: none; }
 }

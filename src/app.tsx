@@ -37,7 +37,7 @@ export function App() {
   const savePending = useRef(false);
   const draftConflict = useRef(false);
   const shareDataPresent = useRef(Boolean(query.data));
-  const editing = mode === 'edit' && !mobile;
+  const editing = mode === 'edit';
   latestDraft.current = { config, theme };
 
   const flushDraft = useCallback((announce = true) => {
