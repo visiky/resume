@@ -60,6 +60,11 @@ try {
     const legacySkill = skillRows.first();
     assert.equal(await legacySkill.locator('.skill-copy').count(), 1, `${template} uses legacy skill description as the primary line`);
     assert.equal(await legacySkill.locator('.entry-description').count(), 0, `${template} does not add a second legacy skill row`);
+    const namedSkill = skillRows.nth(1);
+    assert.equal(await namedSkill.getByText('TypeScript / React', { exact: true }).count(), 1,
+      `${template} keeps the skill name when it also has a description`);
+    assert.equal(await namedSkill.getByText('组件设计、状态管理与复杂业务开发', { exact: true }).count(), 1,
+      `${template} keeps the skill description when it also has a name`);
     if (index === 0) {
       const left = await page.locator('[data-column="sidebar"]').boundingBox();
       const right = await page.locator('[data-column="main"]').boundingBox();

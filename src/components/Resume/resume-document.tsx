@@ -57,9 +57,9 @@ function SkillRating({ level, editing, onChange }: {
   </span>;
 }
 
-function ResumeEntry({ config, section, item, editing, variant, onUpdate }: {
+function ResumeEntry({ config, section, item, editing, onUpdate }: {
   config: ResumeConfig; section: string; item: Entry; editing: boolean;
-  variant: TemplateId; onUpdate: ConfigUpdate;
+  onUpdate: ConfigUpdate;
 }) {
   const fields = sectionFields(config, section);
   // Empty optional fields stay in the sidebar. Showing every placeholder when a
@@ -67,15 +67,12 @@ function ResumeEntry({ config, section, item, editing, variant, onUpdate }: {
   const showEmpty = editing && !hasEntryContent(item);
   const present = (key: string) => fields.some(field => field.attributeId === key)
     && (showEmpty || hasText(item[key]) || (editing && timeKeys.includes(key)));
-  const compactSkill = section === 'skillList' && variant !== 'template1';
-  const skillPrimaryKey = section === 'skillList' && (compactSkill || !hasText(item.skill_name))
+  const skillPrimaryKey = section === 'skillList' && !hasText(item.skill_name)
     ? (hasText(item.skill_desc) ? 'skill_desc' : 'skill_name')
     : undefined;
   const titleKey = skillPrimaryKey ?? fields.find(field => titleKeys.includes(field.attributeId))?.attributeId;
   const timeKey = fields.find(field => timeKeys.includes(field.attributeId))?.attributeId;
-  const hiddenSkillKey = compactSkill
-    ? (titleKey === 'skill_desc' ? 'skill_name' : 'skill_desc')
-    : undefined;
+  const hiddenSkillKey = section === 'skillList' && titleKey === 'skill_desc' ? 'skill_name' : undefined;
   const inlineMeta = ['department_name', 'project_role'];
   const field = (key: string, className: string) => {
     const schema = fields.find(candidate => candidate.attributeId === key);
@@ -165,7 +162,7 @@ export function ResumeDocument({ value, theme, variant, editing = false,
   </h2>;
   const sectionClass = (id: string) => `resume-section ${editing && selected === id ? 'is-selected' : ''} ${sectionHasContent(value, id) ? '' : 'empty-section'} ${['workExpList', 'projectList'].includes(id) ? 'experience-section' : ''}`;
   const renderEntry = (id: string, item: Entry) => <ResumeEntry key={item.id} config={value} section={id} item={item}
-    editing={editing} variant={variant} onUpdate={onUpdate} />;
+    editing={editing} onUpdate={onUpdate} />;
   const renderSection = (id: string, ids?: string[]) => {
     const items = sectionItems(id, ids);
     return <section key={id} data-section={id} className={sectionClass(id)} onClick={() => onSelect?.(id)}>
