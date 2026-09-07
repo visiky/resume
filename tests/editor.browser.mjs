@@ -228,6 +228,25 @@ try {
   await blockedPage.getByText('保存失败，请导出 JSON', { exact: true }).waitFor();
   await blocked.close();
 
+  const recovering = await browser.newContext();
+  await recovering.addInitScript(key => {
+    const setItem = Storage.prototype.setItem;
+    let failures = 1;
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key && failures-- > 0) throw new DOMException('temporary', 'QuotaExceededError');
+      return setItem.call(this, name, value);
+    };
+  }, key);
+  const recoveryPage = await recovering.newPage(); await recoveryPage.goto(base); await resume(recoveryPage).first().waitFor();
+  await recoveryPage.getByRole('button', { name: '编辑姓名', exact: true }).click();
+  const recoveryName = resume(recoveryPage).getByRole('textbox', { name: '姓名', exact: true });
+  await recoveryName.fill('恢复后保存'); await recoveryName.press('Enter');
+  await recoveryPage.getByText('保存失败，请导出 JSON', { exact: true }).waitFor();
+  await recoveryPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  assert.equal(await recoveryPage.evaluate(key => JSON.parse(localStorage.getItem(key)).data.profile.name, key), '恢复后保存');
+  await recovering.close();
+  console.log('PASS temporary draft save failure recovers on pagehide');
+
   const multipage = await browser.newContext({ viewport: { width: 1440, height: 3000 } });
   const jobs = Array.from({ length: 18 }, (_, index) => ({ id: `job-${index}`, company_name: `公司 ${index}`, department_name: '研发部', work_time: ['2020', '至今'], work_desc: '负责业务开发、测试与持续交付，完成关键指标优化。' }));
   await multipage.addInitScript(({ key, data }) => {

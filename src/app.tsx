@@ -50,7 +50,6 @@ export function App() {
       savePending.current = false;
       if (announce) setStatus('已自动保存');
     } catch {
-      savePending.current = false;
       if (announce) setStatus('保存失败，请导出 JSON');
     }
   }, []);
