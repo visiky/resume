@@ -192,6 +192,10 @@ try {
   assert.equal(await page.locator('.app-header').isVisible(), false);
   assert.equal(await page.locator('.editor-sidebar').isVisible(), false);
   assert.equal(await page.locator('.drag-handle').first().isVisible(), false);
+  const skillStarButtons = resume(page).locator('.skill-star-button');
+  assert.ok(await skillStarButtons.count() > 0, 'editor renders skill rating controls');
+  assert.equal(await skillStarButtons.evaluateAll(nodes => nodes.every(node => getComputedStyle(node).display !== 'none')),
+    true, 'skill ratings remain visible when printing from the editor');
   assert.equal(await resume(page).locator('.is-empty').count() === 0 || !(await resume(page).locator('.is-empty').first().isVisible()), true);
   await page.emulateMedia({ media: 'screen' });
   await resume(page).getByRole('button', { name: '编辑姓名', exact: true }).click();

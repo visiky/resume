@@ -49,7 +49,7 @@ function SkillRating({ level, editing, onChange }: {
           <Star size={12} fill="currentColor" />
         </span>
       </>;
-      return editing ? <button key={index} type="button" className="skill-star-button no-print"
+      return editing ? <button key={index} type="button" className="skill-star-button"
         aria-label={`设置掌握程度为 ${nextLevel}%`} title={`${nextLevel}%`}
         onClick={event => { event.stopPropagation(); onChange(nextLevel); }}>{star}</button>
         : <span key={index}>{star}</span>;
