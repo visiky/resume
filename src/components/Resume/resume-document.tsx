@@ -122,9 +122,12 @@ export function ResumeDocument({ value, theme, variant, editing = false,
   onUpdate = () => {}, selected = '', onSelect }: ResumeProps & { variant: TemplateId }) {
   const measureRef = useRef<HTMLElement>(null);
   const [pageState, setPageState] = useState<{ key: string; pages: PagePlan[] }>();
+  const [layoutWidth, setLayoutWidth] = useState(0);
+  const paginated = variant !== 'template1';
   const order = sectionOrder(value).filter(id => !sectionHidden(value, id)
     && (sectionHasContent(value, id) || (editing && selected === id)));
-  const pageKey = useMemo(() => JSON.stringify({ value, theme, variant, editing }), [value, theme, variant, editing]);
+  const pageKey = useMemo(() => JSON.stringify({ value, theme, variant, editing, selected, layoutWidth }),
+    [value, theme, variant, editing, selected, layoutWidth]);
   const profile = value.profile ?? { name: '' };
   const style = { '--resume-color': theme.color, '--resume-tag': theme.tagColor } as CSSProperties;
   const articleClass = `resume-content ${variant}-resume ${editing ? 'is-editing' : ''}`;
@@ -198,7 +201,23 @@ export function ResumeDocument({ value, theme, variant, editing = false,
     </div> : <>{profileHeader}{sections(order)}</>}
   </article>;
 
-  const paginated = variant !== 'template1';
+  useLayoutEffect(() => {
+    if (!paginated || !measureRef.current) return;
+    const document = measureRef.current;
+    const updateWidth = () => {
+      const width = Math.round(document.getBoundingClientRect().width);
+      setLayoutWidth(current => current === width ? current : width);
+    };
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(document);
+    window.addEventListener('resize', updateWidth);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateWidth);
+    };
+  }, [paginated]);
+
   useLayoutEffect(() => {
     if (!paginated || !measureRef.current) return;
     const document = measureRef.current;

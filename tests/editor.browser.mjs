@@ -239,6 +239,15 @@ try {
   const sectionSegments = multipagePage.locator('.resume-page [data-section="workExpList"]');
   const segmentCounts = await sectionSegments.evaluateAll(nodes => nodes.map(node => node.querySelectorAll('.entry-sortable').length));
   assert.deepEqual(segmentCounts, [15, 3]);
+  await multipagePage.setViewportSize({ width: 768, height: 3000 });
+  await multipagePage.waitForFunction(() => {
+    const pages = [...document.querySelectorAll('.resume-page')];
+    return pages.length > 0 && pages.every(page => getComputedStyle(page).overflow !== 'hidden'
+      || page.scrollHeight <= page.clientHeight + 1);
+  }, undefined, { timeout: 3_000 });
+  await multipagePage.setViewportSize({ width: 1440, height: 3000 });
+  await multipagePage.waitForFunction(() => [...document.querySelectorAll('.resume-page [data-section="workExpList"]')]
+    .map(section => section.querySelectorAll('.entry-sortable').length).join(',') === '15,3', undefined, { timeout: 3_000 });
   const boundaryHandle = sectionSegments.first().locator('.entry-sortable > .drag-handle').last();
   await boundaryHandle.focus(); await multipagePage.keyboard.press('Space'); await multipagePage.keyboard.press('ArrowDown');
   await multipagePage.waitForFunction(() => document.querySelector('.is-drop-target')?.getAttribute('data-sortable-id') === 'job-15');
@@ -270,6 +279,19 @@ try {
   await multipagePage.pdf({ path: '.cache/editor-qa/oversized-entry.pdf', preferCSSPageSize: true });
   await multipage.close();
   console.log('PASS cross-page keyboard/pointer sorting / oversized entry visibility');
+
+  const emptySection = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await emptySection.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify({ version: 1, data })), {
+    key,
+    data: { profile: { name: '空区块测试' }, template: 'template2', workList: [], sectionOrder: ['workList'] },
+  });
+  const emptySectionPage = await emptySection.newPage();
+  await emptySectionPage.goto(`${base}/?mode=edit`); await emptySectionPage.locator('.resume-pages').waitFor();
+  await emptySectionPage.getByRole('tab', { name: '内容', exact: true }).click();
+  await emptySectionPage.getByRole('button', { name: '个人作品', exact: true }).click();
+  await emptySectionPage.locator('.resume-page [data-section="workList"]').waitFor({ timeout: 3_000 });
+  await emptySection.close();
+  console.log('PASS pagination refresh after resize / empty section selection');
 
   const autosave = await browser.newContext();
   await autosave.addInitScript(key => {
