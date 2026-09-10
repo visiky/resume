@@ -101,7 +101,7 @@ export function Field({ field, value, onChange }: Props) {
               }}
             />
           </div>
-          <p className="text-xs text-muted-foreground">本地图片会自动压缩，方便生成分享链接。</p>
+          <p className="text-xs text-muted-foreground">本地图片会自动压缩，减少简历文件体积。</p>
           <Input
             id={id}
             value={String(value ?? '')}
@@ -167,6 +167,8 @@ export function Field({ field, value, onChange }: Props) {
             max={field.max ?? 100}
             step={field.step ?? 1}
             value={[Number(value ?? 0)]}
+            thumbAriaLabel={`${field.displayName ?? '技能'}滑块`}
+            thumbAriaValueText={`${Number(value ?? 0)}%`}
             onValueChange={vals => onChange(vals[0])}
           />
           <span className="w-10 text-right text-xs text-muted-foreground">

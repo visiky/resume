@@ -22,8 +22,7 @@ export function InlineField({ value, label, editing, multiline, minRows = 3, cla
   const finish = (cancel = false) => {
     if (done.current) return;
     done.current = true;
-    if (cancel && draft !== initial.current) onChange(initial.current);
-    else if (!cancel && draft !== text) onChange(draft);
+    if (!cancel && draft !== text) onChange(draft);
     setActive(false);
   };
   const keyboard = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -35,6 +34,14 @@ export function InlineField({ value, label, editing, multiline, minRows = 3, cla
       requestAnimationFrame(() => trigger.current?.focus());
     }
   };
+  const printField = (value: string) => {
+    if (!value.trim()) return null;
+    const href = linkKind ? safeHref(value, linkKind) : undefined;
+    const printClass = `print-only resume-field ${className}`;
+    return href
+      ? <a className={printClass} href={href} target={linkKind === 'url' ? '_blank' : undefined} rel="noreferrer">{value}</a>
+      : <span className={printClass}>{value}</span>;
+  };
   if (!editing) {
     if (!text.trim()) return null;
     const href = linkKind ? safeHref(text, linkKind) : undefined;
@@ -45,25 +52,25 @@ export function InlineField({ value, label, editing, multiline, minRows = 3, cla
     const props = {
       'aria-label': label, value: draft, autoFocus: true,
       onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => e.target.select(),
-      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        setDraft(e.target.value);
-        onChange(e.target.value);
-      },
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value),
       onBlur: () => finish(), onKeyDown: keyboard,
       className: `inline-input ${className}`,
     };
     return <span className={`inline-active ${className}`}>
       {multiline ? <textarea {...props} rows={Math.min(14, Math.max(minRows, draft.split('\n').length))} /> : <input {...props} />}
-      <span className="print-only resume-field">{draft}</span>
+      {printField(draft)}
     </span>;
   }
-  return <button ref={trigger} type="button" className={`inline-field resume-field ${className} ${text.trim() ? '' : 'is-empty'}`}
-    aria-label={`编辑${label}`} onClick={() => {
-      done.current = false;
-      initial.current = text;
-      setDraft(text);
-      setActive(true);
-    }}>
-    {text.trim() ? text : label}
-  </button>;
+  return <>
+    <button ref={trigger} type="button" className={`inline-field resume-field ${className} ${text.trim() ? '' : 'is-empty'}`}
+      aria-label={`编辑${label}`} onClick={() => {
+        done.current = false;
+        initial.current = text;
+        setDraft(text);
+        setActive(true);
+      }}>
+      {text.trim() ? text : label}
+    </button>
+    {printField(text)}
+  </>;
 }

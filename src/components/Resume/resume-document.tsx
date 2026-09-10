@@ -4,6 +4,7 @@ import { InlineField } from '@/components/editor/inline-field';
 import { SortableList, SortableRoot } from '@/components/editor/sortable-list';
 import { MODULE_FIELDS } from '@/data/modules';
 import { sectionColumn } from '@/data/templates';
+import { readableAccent } from '@/lib/color';
 import {
   addEntry, entries, fieldText, moveItem, parseRange, sectionFields,
   sectionHasContent, sectionHidden, sectionOrder, sectionTitle, setEntries,
@@ -34,6 +35,29 @@ const hasEntryContent = (item: Entry) => Object.entries(item).some(
 
 type PageSection = { id: string; entryIds: string[] };
 type PagePlan = { profile: boolean; sections: PageSection[]; oversized?: boolean };
+type PageKey = {
+  value: ResumeConfig;
+  variant: TemplateId;
+  editing: boolean;
+  selected: string;
+  layoutWidth: number;
+  layoutVersion: number;
+};
+
+function samePagePlan(left: PagePlan[], right: PagePlan[]) {
+  if (left.length !== right.length) return false;
+  return left.every((page, pageIndex) => {
+    const next = right[pageIndex];
+    if (page.profile !== next.profile || page.oversized !== next.oversized
+      || page.sections.length !== next.sections.length) return false;
+    return page.sections.every((section, sectionIndex) => {
+      const nextSection = next.sections[sectionIndex];
+      return section.id === nextSection.id
+        && section.entryIds.length === nextSection.entryIds.length
+        && section.entryIds.every((id, entryIndex) => id === nextSection.entryIds[entryIndex]);
+    });
+  });
+}
 
 function SkillRating({ level, editing, onChange }: {
   level: number;
@@ -121,15 +145,18 @@ function ResumeEntry({ config, section, item, editing, onUpdate }: {
 export function ResumeDocument({ value, theme, variant, editing = false,
   onUpdate = () => {}, selected = '', onSelect }: ResumeProps & { variant: TemplateId }) {
   const measureRef = useRef<HTMLElement>(null);
-  const [pageState, setPageState] = useState<{ key: string; pages: PagePlan[] }>();
+  const [pageState, setPageState] = useState<{ key: PageKey; pages: PagePlan[] }>();
   const [layoutWidth, setLayoutWidth] = useState(0);
+  const [layoutVersion, setLayoutVersion] = useState(0);
   const paginated = variant !== 'template1';
   const order = sectionOrder(value).filter(id => !sectionHidden(value, id)
     && (sectionHasContent(value, id) || (editing && selected === id)));
-  const pageKey = useMemo(() => JSON.stringify({ value, theme, variant, editing, selected, layoutWidth }),
-    [value, theme, variant, editing, selected, layoutWidth]);
+  // Theme colors do not change text metrics, so color picking should not trigger
+  // a full pagination pass for a long desktop resume.
+  const pageKey = useMemo<PageKey>(() => ({ value, variant, editing, selected, layoutWidth, layoutVersion }),
+    [value, variant, editing, selected, layoutWidth, layoutVersion]);
   const profile = value.profile ?? { name: '' };
-  const style = { '--resume-color': theme.color, '--resume-tag': theme.tagColor } as CSSProperties;
+  const style = { '--resume-color': readableAccent(theme.color), '--resume-tag': readableAccent(theme.tagColor) } as CSSProperties;
   const articleClass = `resume-content ${variant}-resume ${editing ? 'is-editing' : ''}`;
   const sectionItems = (id: string, ids?: string[]) => entries(value, id).filter(item => (editing || hasEntryContent(item))
     && (!ids || ids.includes(item.id)));
@@ -203,18 +230,29 @@ export function ResumeDocument({ value, theme, variant, editing = false,
 
   useLayoutEffect(() => {
     if (!paginated || !measureRef.current) return;
-    const document = measureRef.current;
+    const measureNode = measureRef.current;
     const updateWidth = () => {
-      const width = Math.round(document.getBoundingClientRect().width);
+      const width = Math.round(measureNode.getBoundingClientRect().width);
       setLayoutWidth(current => current === width ? current : width);
     };
     updateWidth();
     const observer = new ResizeObserver(updateWidth);
-    observer.observe(document);
+    observer.observe(measureNode);
     window.addEventListener('resize', updateWidth);
+    let cancelled = false;
+    const refreshFonts = () => {
+      if (!cancelled) setLayoutVersion(version => version + 1);
+    };
+    const fonts = document.fonts;
+    if (fonts) {
+      fonts.addEventListener('loadingdone', refreshFonts);
+      void fonts.ready.then(refreshFonts);
+    }
     return () => {
+      cancelled = true;
       observer.disconnect();
       window.removeEventListener('resize', updateWidth);
+      fonts?.removeEventListener('loadingdone', refreshFonts);
     };
   }, [paginated]);
 
@@ -266,7 +304,7 @@ export function ResumeDocument({ value, theme, variant, editing = false,
       previousBottom = rect.bottom;
     }
     for (const page of pages) delete (page as PagePlan & { used?: number }).used;
-    setPageState(current => current?.key === pageKey && JSON.stringify(current.pages) === JSON.stringify(pages)
+    setPageState(current => current?.key === pageKey && samePagePlan(current.pages, pages)
       ? current : { key: pageKey, pages });
   }, [pageKey, paginated]);
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { readPdfInfo, readPdfLinks, readPdfText } from './pdf-utils.mjs';
 
 const base = process.env.TEST_BASE_URL ?? 'http://127.0.0.1:5173';
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}) });
@@ -20,7 +21,7 @@ const sample = {
   ],
   projectList: [
     { project_name: '企业协作工作台', project_role: '前端负责人', project_time: '2023.03 ~ 2024.12', project_desc: '面向企业团队的任务协作与知识管理产品，整合项目进度、文档与数据报表。', project_content: '负责 React / TypeScript 技术方案，设计模块化权限与路由架构。\n沉淀通用组件和表单方案，建立关键用户流程的端到端测试。' },
-    { project_name: '数据可视化平台', project_role: '核心开发', project_time: '2021.04 ~ 2022.05', project_desc: '支持多维数据查询、分析与报表分享，为业务决策提供直观的数据视图。', project_content: '实现图表联动、虚拟列表和异步数据缓存，优化高频查询体验。' },
+    { project_name: '数据可视化平台', project_role: '核心开发', project_time: '2021.04 ~ 2022.05', project_desc: '支持多维数据查询、分析与报表展示，为业务决策提供直观的数据视图。', project_content: '实现图表联动、虚拟列表和异步数据缓存，优化高频查询体验。' },
   ],
   skillList: [
     { skill_name: '', skill_level: 90, skill_desc: '语言能力：大学英语六级（CET-6，541分），具备良好的英文文献阅读与信息检索能力' },
@@ -38,6 +39,7 @@ try {
   await page.goto(base);
   for (let index = 0; index < 3; index++) {
     const template = `template${index + 1}`;
+    await page.goto(base);
     await page.evaluate(({ key, sample, template }) => localStorage.setItem(key, JSON.stringify({ version: 1, data: { ...sample, template } })), { key, sample, template });
     await page.goto(`${base}/?mode=read`);
     const documents = page.locator(`[data-template="${template}"]:not(.resume-measure)`);
@@ -74,7 +76,26 @@ try {
     const preview = await page.locator('.resume-pages').count() ? page.locator('.resume-pages') : document;
     await preview.screenshot({ path: `.cache/templates-qa/${template}.png` });
     if (process.env.UPDATE_TEMPLATE_PREVIEWS) await preview.screenshot({ path: `public/templates/${template}.png` });
-    await page.pdf({ path: `.cache/templates-qa/${template}.pdf`, preferCSSPageSize: true });
+    const pdfPath = `.cache/templates-qa/${template}.pdf`;
+    await page.pdf({ path: pdfPath, preferCSSPageSize: true });
+    const pdfText = await readPdfText(pdfPath);
+    const normalizedPdfText = pdfText.replace(/\s+/gu, '').trim();
+    for (const expected of [
+      '陈亦然', '某某大学', 'TypeScript / React', '组件设计、状态管理与复杂业务开发',
+      '某某科技有限公司', '企业协作工作台', '优秀毕业生',
+    ]) {
+      assert.ok(normalizedPdfText.includes(expected.replace(/\s+/gu, '')), `${template} PDF keeps ${expected}`);
+    }
+    assert.equal(pdfText.includes('编辑姓名'), false, `${template} PDF excludes editor controls`);
+    const pdfLinks = await readPdfLinks(pdfPath);
+    assert.deepEqual(new Set(pdfLinks), new Set([
+      'tel:138 0000 0000',
+      'mailto:yiran%40example.com',
+      'https://github.com/example',
+    ]), `${template} PDF keeps profile link annotations`);
+    const pdfInfo = await readPdfInfo(pdfPath);
+    assert.ok(pdfInfo.pages >= 1 && pdfInfo.pages <= 4, `${template} PDF page count is bounded`);
+    assert.ok(Math.abs(pdfInfo.width / pdfInfo.height - 210 / 297) < 0.01, `${template} PDF uses A4 pages`);
 
     await page.getByRole('button', { name: '编辑', exact: true }).click();
     await page.mouse.move(1, 1);
@@ -98,6 +119,7 @@ try {
     await page.locator('.resume-content:not(.resume-measure)').getByRole('textbox', { name: '学校', exact: true }).press('Enter');
     await page.getByRole('tab', { name: '模板', exact: true }).click();
     await page.getByRole('button', { name: `使用${templateNames[(index + 1) % 3]}`, exact: true }).click();
+    await page.getByText('已自动保存', { exact: true }).waitFor();
     assert.ok((await page.locator('.resume-content:not(.resume-measure)').allInnerTexts()).join('\n').includes('模板编辑测试'));
     await page.reload(); await page.locator('.resume-content:not(.resume-measure)').first().waitFor();
     assert.equal(await page.locator('.resume-content:not(.resume-measure)').first().getAttribute('data-template'), `template${(index + 1) % 3 + 1}`);

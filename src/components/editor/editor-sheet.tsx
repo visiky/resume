@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, Eye, EyeOff, LayoutTemplate, Plus, SlidersHorizontal, TextCursorInput, Trash2, UserRound } from 'lucide-react';
 import { Field } from './field';
 import { SortableList } from './sortable-list';
@@ -17,9 +17,20 @@ export function EditorSidebar({ config, theme, selected, panel: tab, onPanelChan
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
   const [type, setType] = useState<'text' | 'list'>('list');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const order = sectionOrder(config);
   const current = config.customSections?.find(s => s.id === selected);
   const single = selected === 'aboutme' || current?.type === 'text';
+  const tabs = [
+    { id: 'templates', label: '模板', icon: <LayoutTemplate size={15} /> },
+    { id: 'content', label: '内容', icon: <TextCursorInput size={15} /> },
+    { id: 'design', label: '外观', icon: <SlidersHorizontal size={15} /> },
+  ] as const;
+  const focusTab = (index: number) => {
+    const next = (index + tabs.length) % tabs.length;
+    setTab(tabs[next].id);
+    tabRefs.current[next]?.focus();
+  };
   const removeSection = (id: string) => {
     if (!window.confirm(`删除“${sectionTitle(config, id)}”及其内容？`)) return;
     onUpdate(c => isBuiltin(id) ? setSectionHidden(setEntries(c, id, []), id, true)
@@ -28,11 +39,17 @@ export function EditorSidebar({ config, theme, selected, panel: tab, onPanelChan
   };
   return <aside className="editor-sidebar no-print" aria-label="简历设置">
     <div className="sidebar-tabs" role="tablist" aria-label="设置分类">
-      <button type="button" role="tab" aria-selected={tab === 'templates'} onClick={() => setTab('templates')}><LayoutTemplate size={15} />模板</button>
-      <button type="button" role="tab" aria-selected={tab === 'content'} onClick={() => setTab('content')}><TextCursorInput size={15} />内容</button>
-      <button type="button" role="tab" aria-selected={tab === 'design'} onClick={() => setTab('design')}><SlidersHorizontal size={15} />外观</button>
+      {tabs.map((item, index) => <button key={item.id} ref={node => { tabRefs.current[index] = node; }} type="button" role="tab"
+        id={`settings-tab-${item.id}`} aria-selected={tab === item.id} aria-controls={`settings-panel-${item.id}`}
+        tabIndex={tab === item.id ? 0 : -1}
+        onClick={() => setTab(item.id)} onKeyDown={event => {
+          if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); focusTab(index + 1); }
+          else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); focusTab(index - 1); }
+          else if (event.key === 'Home') { event.preventDefault(); focusTab(0); }
+          else if (event.key === 'End') { event.preventDefault(); focusTab(tabs.length - 1); }
+        }}>{item.icon}{item.label}</button>)}
     </div>
-    <div className="sidebar-scroll">
+    <div className="sidebar-scroll" role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} tabIndex={0}>
       {tab === 'templates' ? <div className="sidebar-group templates-group">
         <div className="group-heading"><h2>简历模板</h2><span className="template-count">03</span></div>
         <div className="template-options">
@@ -62,11 +79,11 @@ export function EditorSidebar({ config, theme, selected, panel: tab, onPanelChan
       </div> : <>
         <div className="sidebar-group structure-group">
           <div className="group-heading"><h2>简历结构</h2><button type="button" className="icon-button" title="添加区块" aria-label="添加区块" onClick={() => setAdding(!adding)}><Plus size={16} /></button></div>
-          <button type="button" className={`profile-nav ${selected === 'profile' ? 'active' : ''}`} onClick={() => onSelect('profile')}><UserRound size={15} />个人信息</button>
+          <button type="button" className={`profile-nav ${selected === 'profile' ? 'active' : ''}`} aria-current={selected === 'profile' ? 'page' : undefined} onClick={() => onSelect('profile')}><UserRound size={15} />个人信息</button>
           <SortableList ids={order} enabled label={id => `侧栏${sectionTitle(config, id)}`} kind="nav-sortable"
             onMove={(from, to) => onUpdate(c => { const all = sectionOrder(c); return { ...c, sectionOrder: moveItem(all, all.indexOf(from), all.indexOf(to)) }; })}>
             {id => <div className={`section-nav ${selected === id ? 'active' : ''} ${sectionHidden(config, id) ? 'is-hidden' : ''}`}>
-              <button type="button" className="section-nav-label" onClick={() => onSelect(id)}>{sectionTitle(config, id)}</button>
+              <button type="button" className="section-nav-label" aria-current={selected === id ? 'page' : undefined} onClick={() => onSelect(id)}>{sectionTitle(config, id)}</button>
               <button type="button" className="icon-button" title={sectionHidden(config, id) ? '显示区块' : '隐藏区块'} aria-label={`${sectionHidden(config, id) ? '显示' : '隐藏'}${sectionTitle(config, id)}`}
                 onClick={() => onUpdate(c => setSectionHidden(c, id, !sectionHidden(c, id)))}>{sectionHidden(config, id) ? <EyeOff size={14} /> : <Eye size={14} />}</button>
               <button type="button" className="icon-button danger" title="删除区块" aria-label={`删除${sectionTitle(config, id)}`} onClick={() => removeSection(id)}><Trash2 size={14} /></button>

@@ -6,7 +6,9 @@ function Toaster({ ...props }: ToasterProps) {
     <Sonner
       theme="light"
       className="toaster group"
-      position="top-center"
+      position="top-right"
+      offset={{ top: 76, right: 20 }}
+      mobileOffset={{ top: 64, left: 12, right: 12 }}
       style={
         {
           '--normal-bg': 'var(--popover)',

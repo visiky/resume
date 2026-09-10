@@ -13,7 +13,7 @@ type SortableData = {
   onMove: (from: string, to: string) => void;
 };
 
-const SharedSortableContext = createContext(false);
+const SortableRootContext = createContext(false);
 
 const sortableData = (value: unknown): SortableData | undefined => {
   if (!value || typeof value !== 'object') return undefined;
@@ -99,25 +99,25 @@ function StandaloneSortableContext({ children }: { children: ReactNode }) {
 export function SortableRoot({ children }: { children: ReactNode }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: scopedKeyboardCoordinates, scrollBehavior: 'auto' }));
-  return <SharedSortableContext.Provider value>
+  return <SortableRootContext.Provider value>
     <DndContext sensors={sensors} collisionDetection={scopedCollisionDetection} onDragEnd={handleDragEnd}>
       {children}
     </DndContext>
-  </SharedSortableContext.Provider>;
+  </SortableRootContext.Provider>;
 }
 
 export function SortableList({ ids, enabled, label, onMove, children, kind = 'entry-sortable', group = kind, sortableId }: {
   ids: string[]; enabled: boolean; label: (id: string) => string; onMove: (from: string, to: string) => void;
   children: (id: string) => ReactNode; kind?: string; group?: string; sortableId?: (id: string) => string;
 }) {
-  const shared = useContext(SharedSortableContext);
+  const inRootContext = useContext(SortableRootContext);
   if (!enabled) return <>{ids.map(id => <div key={id} className="static-block">{children(id)}</div>)}</>;
   const sortableIds = ids.map(id => sortableId?.(id) ?? `${group}:${id}`);
   const content = <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
     {ids.map((id, index) => <Sortable key={sortableIds[index]} id={id} sortableId={sortableIds[index]}
       group={group} onMove={onMove} label={label(id)} kind={kind}>{children(id)}</Sortable>)}
   </SortableContext>;
-  return shared ? content : <StandaloneSortableContext>
+  return inRootContext ? content : <StandaloneSortableContext>
     {content}
   </StandaloneSortableContext>;
 }

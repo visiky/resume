@@ -1,4 +1,4 @@
-export const MAX_SHARE_DATA_AVATAR_LENGTH = 4_000;
+const MAX_AVATAR_DATA_LENGTH = 4_000;
 
 const AVATAR_SIDES = [256, 192, 160, 128, 96, 80, 64, 48, 32];
 const JPEG_QUALITIES = [0.82, 0.7, 0.58];
@@ -34,10 +34,10 @@ export async function optimizeAvatar(file: File): Promise<string> {
 
       for (const quality of JPEG_QUALITIES) {
         const data = canvas.toDataURL('image/jpeg', quality);
-        if (data.length <= MAX_SHARE_DATA_AVATAR_LENGTH) return data;
+        if (data.length <= MAX_AVATAR_DATA_LENGTH) return data;
       }
     }
-    throw new Error('图片无法压缩到可分享的大小');
+    throw new Error('图片无法压缩到合适的大小');
   } finally {
     URL.revokeObjectURL(url);
   }

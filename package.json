@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "node tests/editor.browser.mjs",
-    "test:templates": "node tests/templates.browser.mjs"
+    "test:templates": "node tests/templates.browser.mjs",
+    "test:cross-browser": "node tests/cross-browser.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -18,7 +19,6 @@
     "@dnd-kit/utilities": "^3.2.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "json-url": "^3.1.0",
     "lucide-react": "^0.511.0",
     "radix-ui": "^1.4.2",
     "react": "^18.3.1",
@@ -37,6 +37,6 @@
     "tw-animate-css": "^1.3.0",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
-    "vitest": "^3.1.4"
+    "vitest": "^4.1.11"
   }
 }

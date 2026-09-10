@@ -171,7 +171,7 @@ textarea.inline-input.skill-copy { field-sizing: content; min-height: 1.55em; re
   .resume-columns { min-height: 0; }
   .resume-sidebar-column { padding: 0 20px 10px 0; }
   .resume-main-column { padding: 18px 22px; }
-  .no-print, .is-empty, .empty-contact, .empty-section, .empty-entry, .inline-input { display: none !important; }
+  .no-print, .is-empty, .empty-contact, .empty-section, .empty-entry, .inline-input, .inline-field { display: none !important; }
   .print-only { display: block; }
   .resume-section::before, .resume-profile::before, .is-drop-target::after { display: none !important; }
   .inline-field { outline: none !important; background: none; }
