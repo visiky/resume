@@ -1,49 +1,58 @@
-## 🧾 Resume Generator
+# 在线简历生成器
 
-在线简历生成器。无须 fork 仓库，即可在线预览、编辑和下载 PDF 简历。✨ [在线编辑](https://visiky.github.io/resume)
+基于 [visiky/resume](https://github.com/visiky/resume) 的二次开发。Vite + React 18 + Tailwind + shadcn。当前版本是无需注册、无需后端的本地简历制作工具。
 
-内置 3 套模板，支持**自定义主题颜色**、**自定义模块标题**、**国际化(中/英)** 等.
+画布直编辑、区块与条目排序、自定义区块、JSON 导入导出、打印 PDF。无需账号和后端，草稿自动保存在当前浏览器的 localStorage 中。
 
-|默认模板| 简易模板| 简易模板2（适用于多页）|
-| -------------------------------- | --------------------------------------------------|----------------------- |
-| <img src="https://user-images.githubusercontent.com/15646325/147406773-d1583d83-b4ed-496a-9b7c-2fca8a5fc624.png" height="280" />|<img src="https://user-images.githubusercontent.com/15646325/147406862-19ac2b2a-6dcf-466f-a0dd-53fd1a6abccd.png" height="280" />| <img src="https://user-images.githubusercontent.com/15646325/147406903-19529fe9-9ef8-4877-8165-b2fad0e3b48a.png" height="280" />|
-|[Live Demo](https://visiky.github.io/resume?user=visiky)  |[Live Demo](https://visiky.github.io/resume?user=visiky&template=template2)|[Live Demo](https://visiky.github.io/resume?user=visiky&template=template3) |
+保留原来的三套模板：经典双栏、简约单栏、色带单栏。左侧「模板」可以直接切换，内容和主题色不变，选择会随草稿和 JSON 备份保存。没有模板信息的旧配置默认使用模板 3。
 
-## 如何使用（How to use）
-
-**方式 1:**
-
-在线编辑 -> 导出配置 -> 存储“简历信息”在个人 github special 仓库下（例如: [visiky/visiky](https://github.com/visiky/visiky/blob/master/resume.json)）
-
-**方式 2:**
-
-直接创建一个 `resume.json` 文件在自己的 special 仓库下 (内容参考: [visiky/visiky](https://github.com/visiky/visiky/blob/master/resume.json)).
-
-**最后**
-
-访问 https://visiky.github.io/resume?user={user}&branch={branch}
-
-参数说明:
-
-| 参数   | 描述          | 默认值       |
-| ------ | ------------- | ------------ |
-| user   | github 用户名 | 必选         |
-| template | 模板        | 默认: template1 |
-| branch | 分支名        | 默认: master |
-| mode | 模式        | 备注: 默认为‘只读’模式，设置为: `mode=edit` 即可进入编辑模式 |
-| lang | 语言        | 默认: zh-CN |
-
-## 本地开发（Local develop）
+## 本地开发
 
 ```bash
-# pnpm required, to see: https://pnpm.io/installation
-# Install dependencies
 pnpm install
-# Then, start
-npm start
+pnpm dev
 ```
 
-## ✨ Recommendation
+- 开发：<http://localhost:5173/>
+- 测试：`pnpm test`
+- 构建：`pnpm build`
+- 浏览器回归：先运行 `pnpm dev`，再运行 `pnpm exec playwright install chromium firefox webkit`。`pnpm test:e2e` 覆盖 Chromium 编辑流程，`pnpm test:cross-browser` 覆盖 Firefox/WebKit 桌面冒烟。可通过 `PLAYWRIGHT_EXECUTABLE_PATH` 指定本机浏览器，通过 `TEST_BASE_URL` 指定测试地址。截图和打印 PDF 保存在 `.cache/editor-qa/`。
+- 模板回归：`pnpm test:templates`，检查三套模板的布局、切换、编辑、打印和移动端显示。设置 `UPDATE_TEMPLATE_PREVIEWS=1` 运行同一命令会用示例内容重新生成 `public/templates/` 中的真实模板缩略图。
 
-- [resumemaker](https://www.resumemaker.online/es.php)
-- [Geek Resume - Pure Markdown, an online resume editor for developer.](https://www.jijian.press/)
+部署走 [Vercel](https://vercel.com)。连这个仓库后会按 `vercel.json` 把所有路径回退到 `index.html`。
+
+## 地址参数
+
+| 参数 | 说明 | 默认 |
+| --- | --- | --- |
+| `mode` | `edit` 进入编辑，`read` 为只读 | `edit` |
+
+简历内容只通过当前浏览器草稿或用户主动下载、导入的本地 JSON 文件保存，不会写入 URL。
+
+示例：
+
+```
+https://your-app.vercel.app/
+https://your-app.vercel.app/?mode=read
+```
+
+## 保存简历
+
+字段按 Enter 或失焦提交，多行字段按 Enter 换行，Escape 取消当前编辑。修改会在停止输入约 300ms 后自动保存；打印、切换页面或关闭页面前会立即刷新待保存草稿。保存成功后会显示递增的版本号，并在「更多操作 → 保存历史」中保留最近 10 个旧版本，可在恢复前确认并继续自动保存。存储不可用或空间不足时会显示失败提示，此时应导出 JSON 备份。应用会保留最近一次有效草稿；若当前草稿损坏，载入示例后可从页面提示恢复。清理浏览器数据会删除本地草稿、恢复点和保存历史。
+
+侧栏可修改区块名称、显示或隐藏区块，以及添加文本型和列表型自定义区块。区块和条目都可通过拖拽手柄排序；键盘可用空格拾取、方向键移动、空格放下、Escape 取消。个人信息头部固定。删除需要确认；内置区块删除后保留隐藏的空区块，可重新显示并添加内容。自定义区块删除后移除。
+
+编辑控件在悬停或选中时显示，不参与正文排版。空白可选字段和空区块仅在选中后出现在画布中，仍可随时从「内容」侧栏编辑。双栏模板支持在区块设置中选择「所在栏」，各栏内可拖动排序；切换回单栏不会丢失栏位设置。
+
+「导出 JSON」用于备份；「更多操作」中可恢复默认内容。JSON 导入上限为 5 MiB，当前支持 `schemaVersion: 1`，更高版本会拒绝导入以避免数据丢失。PDF 使用浏览器打印，编辑控件不会出现在文件中。
+
+单栏模板会按 A4 高度预览。若单个条目本身超过一页，预览会自动增高而不裁切内容，打印时由浏览器继续分页。
+
+配置增加 `schemaVersion: 1`、`sectionOrder`、`hiddenSections` 和 `customSections`。内置列表条目使用稳定的 `id`；旧 JSON 加载时会补齐 ID、默认字段和区块顺序。自定义区块支持 `text` 与 `list`，列表条目包含标题、副标题、时间、内容和链接，不支持自由 CSS 布局。
+
+`template` 使用 `template1`、`template2` 或 `template3`；`sectionColumns` 是可选的区块 ID 到 `sidebar` / `main` 的映射。双栏默认左栏展示个人资料、教育、技能等，右栏展示工作、项目和自定义区块。
+
+## 仓库
+
+- 本仓库：<https://github.com/fallingduck/myresume>
+- 上游（已停更）：<https://github.com/visiky/resume>

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_BASE_URL: http://127.0.0.1:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - name: Install PDF regression tools
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y poppler-utils
+      - run: pnpm test
+      - run: pnpm build
+      - name: Start Vite dev server
+        shell: bash
+        run: |
+          mkdir -p .cache
+          pnpm dev --host 127.0.0.1 --port 5173 > .cache/ci-server.log 2>&1 &
+          echo $! > .cache/ci-server.pid
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 "$TEST_BASE_URL/" > /dev/null
+      - run: pnpm test:e2e
+      - run: pnpm test:templates
+      - run: pnpm test:cross-browser
+      - name: Upload browser regression artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-regression-artifacts
+          path: .cache
+          if-no-files-found: ignore
