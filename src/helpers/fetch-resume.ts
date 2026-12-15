@@ -1,25 +1,19 @@
 import fetch from 'cross-fetch';
-import _ from 'lodash-es';
 import type { ResumeConfig } from '@/components/types';
-import { customAssign } from './customAssign';
 
-export function fetchResume(
-  lang: string,
+/**
+ * 从用户同名仓库（如 visiky/visiky）拉取 resume.json
+ * 返回原始配置（含 locales），由调用方决定是否按语言展开
+ */
+export async function fetchResume(
   branch: string,
   user: string
 ): Promise<ResumeConfig> {
-  return fetch(
+  const response = await fetch(
     `https://raw.githubusercontent.com/${user}/${user}/${branch}/resume.json`
-  )
-    .then(data => {
-      if (data.status !== 200) {
-        return Promise.reject(new Error());
-      }
-      return data.json();
-    })
-    .then(data => {
-      return _.omit(customAssign({}, data, _.get(data, ['locales', lang])), [
-        'locales',
-      ]);
-    });
+  );
+  if (response.status !== 200) {
+    throw new Error(`fetch resume failed with status ${response.status}`);
+  }
+  return (await response.json()) as ResumeConfig;
 }

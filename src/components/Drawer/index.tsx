@@ -16,7 +16,7 @@ import arrayMove from 'array-move';
 import { FormCreator } from '../FormCreator';
 import { getDefaultTitleNameMap } from '@/data/constant';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { MODULES, CONTENT_OF_MODULE } from '@/helpers/contant';
+import { MODULES, CONTENT_OF_MODULE } from '@/helpers/modules';
 import type { ResumeConfig, ThemeConfig } from '../types';
 import { ConfigTheme } from './ConfigTheme';
 import { Templates } from './Templates';
@@ -36,12 +36,12 @@ type Props = {
   style?: object;
 };
 
-const type = 'DragableBodyRow';
+const DRAG_TYPE = 'DragableBodyRow';
 
 const DragableRow = ({ index, moveRow, ...restProps }) => {
   const ref = useRef();
   const [{ isOver, dropClassName }, drop] = useDrop({
-    accept: type,
+    accept: DRAG_TYPE,
     collect: monitor => {
       // @ts-ignore
       const { index: dragIndex } = monitor.getItem() || {};
@@ -60,7 +60,7 @@ const DragableRow = ({ index, moveRow, ...restProps }) => {
     },
   });
   const [, drag] = useDrag({
-    type,
+    type: DRAG_TYPE,
     item: { index },
     collect: monitor => ({
       isDragging: monitor.isDragging(),
@@ -104,12 +104,13 @@ export const Drawer: React.FC<Props> = props => {
     800
   );
 
-  const [type, setType] = useState('template');
+  const [activeTab, setActiveTab] = useState('template');
 
   const swapItems = (moduleKey: string, oldIdx: number, newIdx: number) => {
     const newValues = _.clone(_.get(props.value, moduleKey, []));
+    // arrayMove(array, from, to)：把拖动项从 oldIdx 移动到 newIdx
     props.onValueChange({
-      [moduleKey]: arrayMove(newValues, newIdx, oldIdx),
+      [moduleKey]: arrayMove(newValues, oldIdx, newIdx),
     });
   };
 
@@ -129,7 +130,10 @@ export const Drawer: React.FC<Props> = props => {
     return CONTENT_OF_MODULE({ intl });
   }, [intl]);
 
-  const DEFAULT_TITLE_MAP = getDefaultTitleNameMap({ intl });
+  const DEFAULT_TITLE_MAP = useMemo(
+    () => getDefaultTitleNameMap({ intl }),
+    [intl]
+  );
   const isList = _.endsWith(childrenDrawer, 'List');
 
   // #region 1 render: moduleContent
@@ -266,12 +270,14 @@ export const Drawer: React.FC<Props> = props => {
           isList={isList}
           onChange={v => {
             if (isList) {
-              const newValue = _.get(props.value, childrenDrawer, []);
+              // 复制一份再改动，避免直接修改 props 中的数据（会污染上一次配置）
+              const newValue = _.cloneDeep(
+                _.get(props.value, childrenDrawer, [])
+              );
               if (currentContent) {
-                newValue[currentContent.dataIndex] = _.merge(
-                  {},
-                  currentContent,
-                  v
+                newValue[currentContent.dataIndex] = _.omit(
+                  _.merge({}, currentContent, v),
+                  'dataIndex'
                 );
               } else {
                 newValue.push(v);
@@ -312,7 +318,10 @@ export const Drawer: React.FC<Props> = props => {
       </Button>
       <AntdDrawer
         title={
-          <Radio.Group value={type} onChange={e => setType(e.target.value)}>
+          <Radio.Group
+            value={activeTab}
+            onChange={e => setActiveTab(e.target.value)}
+          >
             <Radio.Button value="template">
               <FormattedMessage id="选择模板" />
             </Radio.Button>
@@ -326,10 +335,10 @@ export const Drawer: React.FC<Props> = props => {
         onClose={() => setVisible(false)}
         visible={visible}
       >
-        {type === 'module' ? (
+        {activeTab === 'module' ? (
           moduleContent
         ) : (
-          // type === 'theme'
+          // activeTab === 'template'
           <>
             <ConfigTheme
               {...props.theme}

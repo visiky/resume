@@ -1,26 +1,32 @@
-import React, { useState } from 'react';
-import { Upload, Avatar as AntdAvatar } from 'antd';
+import React from 'react';
+import cx from 'classnames';
+import { Avatar as AntdAvatar } from 'antd';
+import type { AvatarProps } from 'antd/lib/avatar';
 import './index.less';
 
-export const Avatar = ({
+type Props = {
+  avatarSrc?: string;
+  className?: string;
+  shape?: AvatarProps['shape'];
+  size?: AvatarProps['size'];
+};
+
+export const Avatar: React.FC<Props> = ({
   avatarSrc,
   className,
   shape = 'circle',
   size = 'default',
-}) => {
-  return (
-    <div className={`avatar ${!avatarSrc ? 'avatar-hidden' : ''}`}>
-      {avatarSrc ? (
-        // @ts-ignore
-        <AntdAvatar
-          className={className}
-          src={avatarSrc}
-          shape={shape as any}
-          size={size as any}
-        />
-      ) : (
-        <span className="avatar-upload-tip">头像地址为空</span>
-      )}
-    </div>
-  );
-};
+}) => (
+  <div className={cx('avatar', { 'avatar-hidden': !avatarSrc })}>
+    {avatarSrc ? (
+      <AntdAvatar
+        className={className}
+        src={avatarSrc}
+        shape={shape}
+        size={size}
+      />
+    ) : (
+      <span className="avatar-upload-tip">头像地址为空</span>
+    )}
+  </div>
+);

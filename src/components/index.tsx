@@ -10,7 +10,8 @@ import { useModeSwitcher } from '@/hooks/useModeSwitcher';
 import { getDefaultTitleNameMap } from '@/data/constant';
 import { getSearchObj } from '@/helpers/location';
 import { customAssign } from '@/helpers/customAssign';
-import { copyToClipboard } from '@/helpers/copy-to-board';
+import { mergeLocaleConfig } from '@/helpers/merge-locale';
+import { copyToClipboard } from '@/helpers/clipboard';
 import { getDevice } from '@/helpers/detect-device';
 import { exportDataToLocal } from '@/helpers/export-to-local';
 import { getConfig, saveToLocalStorage } from '@/helpers/store-to-local';
@@ -78,34 +79,33 @@ export const Page: React.FC = () => {
   };
 
   useEffect(() => {
-    const user = (query.user || '') as string;
+    const currentUser = (query.user || '') as string;
     const branch = (query.branch || 'master') as string;
-    const mode = query.mode;
+    const currentMode = query.mode;
 
-    function store(data) {
+    function store(data: ResumeConfig) {
       originalConfig.current = data;
-      changeConfig(
-        _.omit(customAssign({}, data, _.get(data, ['locales', lang])), [
-          'locales',
-        ])
-      );
+      // 统一在这里按当前语言展开 locales，避免多处重复合并
+      changeConfig(mergeLocaleConfig(data, lang));
       updateLoading(false);
     }
 
-    if (!mode) {
-      const link = `https://github.com/${user}/${user}/tree/${branch}`;
-      fetchResume(lang, branch, user)
+    if (!currentMode) {
+      const link = `https://github.com/${currentUser}/${currentUser}/tree/${branch}`;
+      fetchResume(branch, currentUser)
         .then(data => store(data))
         .catch(() => {
+          // 失败时结束 loading，避免页面一直停留在加载态
+          updateLoading(false);
           Modal.info({
             title: <FormattedMessage id="获取简历信息失败" />,
             content: (
               <div>
-                请检查用户名 {user} 是否正确或者简历信息是否在
+                请检查用户名 {currentUser} 是否正确或者简历信息是否在
                 <a href={link} target="_blank">{`${link}/resume.json`}</a>下
               </div>
             ),
-            okText: <FormattedMessage id="进入在线编辑" />, // intl.formatMessage({ id: '进入在线编辑' }),
+            okText: <FormattedMessage id="进入在线编辑" />,
             onOk: () => {
               changeMode('edit');
             },
@@ -113,13 +113,23 @@ export const Page: React.FC = () => {
         });
     } else {
       if (query.data) {
-        codec.decompress(query.data).then(data => {
-          store(JSON.parse(data));
-        });
+        codec
+          .decompress(query.data)
+          .then(data => {
+            store(JSON.parse(data));
+          })
+          .catch(() => {
+            updateLoading(false);
+            message.error(intl.formatMessage({ id: '分享链接已失效，请重新生成' }));
+          });
       } else {
-        getConfig(lang, branch, user).then(data => {
-          store(data);
-        });
+        getConfig(lang, branch, currentUser)
+          .then(data => {
+            store(data);
+          })
+          .catch(() => {
+            updateLoading(false);
+          });
       }
     }
   }, [lang, query.user, query.branch, query.data]);
@@ -130,7 +140,7 @@ export const Page: React.FC = () => {
       changeConfig(newC);
       saveToLocalStorage(query.user as string, newC);
     },
-    [config, lang]
+    [config, query.user]
   );
 
   const onThemeChange = useCallback(
@@ -151,28 +161,44 @@ export const Page: React.FC = () => {
   const [box, setBox] = useState({ width: 0, height: 0, left: 0 });
 
   useEffect(() => {
-    const targetNode = document.querySelector('.resume-content');
+    const targetNode = document.querySelector(
+      '.resume-content'
+    ) as HTMLElement | null;
     if (!targetNode) return;
 
-    const observer = new MutationObserver(() => {
-      setBox(targetNode.getBoundingClientRect());
-    });
-    observer.observe(targetNode, {
+    const updateBox = () => {
+      const rect = targetNode.getBoundingClientRect();
+      setBox(prev =>
+        prev.width === rect.width &&
+        prev.height === rect.height &&
+        prev.left === rect.left
+          ? prev
+          : rect
+      );
+    };
+    updateBox();
+
+    // 尺寸变化用 ResizeObserver 监听，替代原先的 1s 轮询
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(updateBox)
+        : null;
+    resizeObserver?.observe(targetNode);
+
+    // 子节点增删（切模板、展开模块）时尺寸同样会变
+    const mutationObserver = new MutationObserver(updateBox);
+    mutationObserver.observe(targetNode, {
       childList: true,
       subtree: true,
       attributes: true,
     });
 
-    // 再加一个定时器，监控下变化
-    const interval = setInterval(() => {
-      setBox(targetNode.getBoundingClientRect());
-    }, 1000);
-
     return () => {
-      observer.disconnect();
-      clearInterval(interval);
+      resizeObserver?.disconnect();
+      mutationObserver.disconnect();
     };
-  }, []);
+    // config 变化后简历节点才真正渲染，需要重新绑定监听
+  }, [config, query.template]);
 
   const importConfig = (file: RcFile) => {
     if (window.FileReader) {
@@ -180,9 +206,12 @@ export const Page: React.FC = () => {
       reader.onload = () => {
         try {
           if (reader.result) {
-            // @ts-ignore
-            const newConfig: ConfigProps = JSON.parse(reader.result);
-            onThemeChange(newConfig.theme);
+            const newConfig = JSON.parse(
+              reader.result as string
+            ) as ResumeConfig & { theme?: Partial<ThemeConfig> };
+            if (newConfig.theme) {
+              onThemeChange(newConfig.theme);
+            }
             onConfigChange(_.omit(newConfig, 'theme'));
           }
           message.success(intl.formatMessage({ id: '上传配置已应用' }));
@@ -221,13 +250,16 @@ export const Page: React.FC = () => {
 
   const handleSharing = () => {
     const fullConfig = getConfigJson();
-    codec.compress(fullConfig).then(data => {
-      const url = new URL(window.location.href);
-      url.searchParams.set('data', data);
-
-      console.log('sharing url', url.toString());
-      copyToClipboard(url.toString());
-    });
+    codec
+      .compress(fullConfig)
+      .then(data => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('data', data);
+        copyToClipboard(url.toString());
+      })
+      .catch(() => {
+        message.error(intl.formatMessage({ id: '生成分享链接失败' }));
+      });
   };
 
   return (

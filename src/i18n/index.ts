@@ -1,7 +1,8 @@
-import { getLanguage } from '@/i18n';
+import { createIntl, createIntlCache } from 'react-intl';
 import type { Locale } from './types';
+import { getLanguage } from './language';
 
-const LocaleMap = {};
+const LocaleMap: Record<string, Locale> = {};
 
 /**
  * register a locale
@@ -13,15 +14,13 @@ export function registerLocale(locale: string, localeObj: Locale): void {
 }
 
 export function getLocale(locale: string): Record<string, string> {
-  return LocaleMap[locale];
+  return LocaleMap[locale] as Record<string, string>;
 }
 
-import { createIntl, createIntlCache } from 'react-intl';
-
-// This is optional but highly recommended
-// since it prevents memory leak
+// 避免重复创建 intl 实例造成内存泄漏
 const cache = createIntlCache();
 
+/** 非组件环境（helpers、antd message 等）使用的 intl 实例 */
 export const intl = createIntl(
   {
     locale: getLanguage(),

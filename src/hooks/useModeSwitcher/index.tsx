@@ -6,9 +6,10 @@ import { FormattedMessage } from 'react-intl';
 import { getSearchObj } from '@/helpers/location';
 import './index.less';
 
-export function getMode() {
+/** 未指定 mode 参数时默认是只读模式 */
+export function getMode(): string {
   const query = getSearchObj();
-  return (query ? query.mode : 'read') as string;
+  return (query.mode as string) || 'read';
 }
 
 export const useModeSwitcher = ({
@@ -35,7 +36,8 @@ export const useModeSwitcher = ({
     window.location.href = `${pathname}?${search}${hash}`;
   };
 
-  const canPreview = !query.user;
+  // 没有 user 参数时没有可预览的数据来源
+  const isPreviewDisabled = !query.user;
 
   return [
     <div className={cx('mode-switcher', className)}>
@@ -45,7 +47,7 @@ export const useModeSwitcher = ({
         </span>
       )}
       {mode === 'edit' &&
-        (canPreview ? (
+        (isPreviewDisabled ? (
           <Popover content={<FormattedMessage id="无用户信息，不允许预览" />}>
             <span>
               <FormattedMessage id="预览" />

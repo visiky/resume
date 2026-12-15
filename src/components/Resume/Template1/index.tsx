@@ -48,11 +48,10 @@ export const Template1: React.FC<Props> = props => {
   /** 个人基础信息 */
   const profile = _.get(value, 'profile');
 
-  const titleNameMap = _.get(
-    value,
-    'titleNameMap',
-    getDefaultTitleNameMap({ intl })
-  );
+  // 默认标题只在缺失时计算，避免每次渲染都执行 7 次 formatMessage
+  const titleNameMap = _.isEmpty(value?.titleNameMap)
+    ? getDefaultTitleNameMap({ intl })
+    : value.titleNameMap;
 
   /** 教育背景 */
   const educationList = _.get(value, 'educationList');
