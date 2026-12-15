@@ -319,3 +319,20 @@ export const CONTENT_OF_MODULE = ({ intl }) => {
     ],
   };
 };
+
+/**
+ * 自定义分类下的条目表单
+ */
+export const CUSTOM_ITEM_FIELDS = ({ intl }) => [
+  {
+    type: 'input',
+    attributeId: 'item_title',
+    displayName: intl.formatMessage({ id: '条目标题' }),
+  },
+  {
+    type: 'textArea',
+    attributeId: 'item_desc',
+    displayName: intl.formatMessage({ id: '条目描述' }),
+    cfg: { autoSize: { minRows: 4 }, showCount: true },
+  },
+];

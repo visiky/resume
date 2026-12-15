@@ -106,7 +106,31 @@ export type ResumeConfig = {
     [key: string]: ResumeConfig;
   };
 
+  /** 自定义分类（分类名称 + 一批条目） */
+  customSections?: CustomSection[];
+
+  /** 分类展示顺序，元素为内置分类 key 或 `custom:<id>` */
+  moduleOrder?: string[];
+
   template?: string;
+};
+
+/** 自定义分类的展示栏位：左侧基本信息栏 / 右侧主内容栏 */
+export type SectionColumn = 'basic' | 'main';
+
+/** 自定义分类 */
+export type CustomSection = {
+  /** 唯一 id，用于排序与编辑定位 */
+  id: string;
+  /** 分类名称 */
+  title: string;
+  /** 展示栏位，默认右侧主内容栏 */
+  column?: SectionColumn;
+  /** 分类下的条目 */
+  items?: Array<{
+    item_title?: string;
+    item_desc?: string;
+  }>;
 };
 
 /**

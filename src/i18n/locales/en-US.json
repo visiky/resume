@@ -83,5 +83,22 @@
   "确定": "Ok",
   "无用户信息模式下，不允许预览": "",
   "Github": "Github",
-  "编辑之后，请及时存储个人信息到个人仓库中。": "编辑之后，请及时存储个人信息到个人仓库中。"
+  "编辑之后，请及时存储个人信息到个人仓库中。": "编辑之后，请及时存储个人信息到个人仓库中。",
+  "添加自定义分类": "Add custom section",
+  "自定义": "Custom",
+  "自定义分类": "Custom section",
+  "展示位置": "Position",
+  "左侧栏": "Left column",
+  "右侧主栏": "Main column",
+  "分类名称": "Section name",
+  "条目标题": "Item title",
+  "条目描述": "Item description",
+  "条目": "Item",
+  "位置固定": "Fixed position",
+  "拖拽排序": "Drag to sort",
+  "确认删除该自定义分类？分类下的条目会一并删除": "Delete this custom section? Its items will be removed too.",
+  "取消": "Cancel",
+  "分享链接已失效，请重新生成": "Share link expired, please generate again",
+  "生成分享链接失败": "Failed to generate share link",
+  "本地缓存写入失败，请及时导出配置": "Failed to cache locally, please export your config"
 }
