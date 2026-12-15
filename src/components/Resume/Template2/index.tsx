@@ -10,6 +10,7 @@ import {
   EnvironmentFilled,
   HeartFilled,
   CrownFilled,
+  TrophyFilled,
 } from '@ant-design/icons';
 import cx from 'classnames';
 import _ from 'lodash-es';
@@ -170,7 +171,27 @@ export const Template2: React.FC<Props> = props => {
         })}
       </Wrapper>
     ) : null,
-    awardList: null,
+    awardList: awardList?.length ? (
+      <Wrapper
+        title={titleNameMap.awardList}
+        className="section section-award"
+        color={theme.color}
+      >
+        {awardList.map((award, idx) => {
+          return (
+            <div key={idx.toString()}>
+              <TrophyFilled style={{ color: '#ffc107', marginRight: '8px' }} />
+              <span className="info-name">{award.award_info}</span>
+              {award.award_time && (
+                <span className="sub-info award-time">
+                  ({award.award_time})
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </Wrapper>
+    ) : null,
     ...buildCustomSectionNodes(value, 'basic', theme.color),
   };
 
