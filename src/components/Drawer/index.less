@@ -1,24 +1,25 @@
 .module-list {
-  .module-group {
-    & + .module-group {
-      margin-top: 16px;
-      padding-top: 12px;
-      border-top: 1px dashed rgba(0, 0, 0, 0.08);
-    }
+  .module-list-hint {
+    margin: 8px 0 6px 16px;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.3);
   }
 
-  .module-group-title {
+  .module-boundary {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-bottom: 6px;
-    padding-left: 16px;
-    font-size: 12px;
-    font-weight: 500;
-    color: rgba(0, 0, 0, 0.65);
+    align-items: center;
+    margin: 8px 0 8px 16px;
 
-    .module-group-hint {
-      font-weight: 400;
+    &::before,
+    &::after {
+      content: '';
+      flex: 1;
+      border-top: 1px dashed rgba(0, 0, 0, 0.18);
+    }
+
+    span {
+      flex: none;
+      padding: 0 8px;
       font-size: 12px;
       color: rgba(0, 0, 0, 0.3);
     }

@@ -42,6 +42,12 @@ export const DEFAULT_MODULE_ORDER = [...SORTABLE_BUILTIN_KEYS];
 /** 头像与个人信息固定作为简历头部，不参与排序 */
 export const HEADER_SECTION_KEYS = ['avatar', 'profile'];
 
+/** 内置分类的默认栏位 */
+export function getBuiltinSectionColumn(key: string): SectionColumn {
+  const builtin = BUILTIN_SECTIONS.find(item => item.key === key);
+  return builtin?.column === 'main' ? 'main' : 'basic';
+}
+
 /** 分类所属栏位 */
 export function getSectionColumn(
   config: ResumeConfig | undefined,
@@ -52,8 +58,7 @@ export function getSectionColumn(
     const section = (config?.customSections || []).find(item => item.id === id);
     return section?.column === 'basic' ? 'basic' : 'main';
   }
-  const builtin = BUILTIN_SECTIONS.find(item => item.key === key);
-  return builtin?.column === 'main' ? 'main' : 'basic';
+  return getBuiltinSectionColumn(key);
 }
 
 /**
