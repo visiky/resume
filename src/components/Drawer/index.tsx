@@ -38,7 +38,12 @@ import {
   parseCustomSectionId,
   HEADER_SECTION_KEYS,
 } from '../Resume/layout';
-import type { CustomSection, ResumeConfig, ThemeConfig } from '../types';
+import type {
+  CustomSection,
+  ResumeConfig,
+  SectionColumn,
+  ThemeConfig,
+} from '../types';
 import { ConfigTheme } from './ConfigTheme';
 import { Templates } from './Templates';
 import './index.less';
@@ -121,16 +126,18 @@ const DragableRow = ({ index, moveRow, ...restProps }) => {
  */
 const SortableModule: React.FC<{
   index: number;
+  column: SectionColumn;
   move: (from: number, to: number) => void;
-}> = ({ index, move, children }) => {
+}> = ({ index, column, move, children }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLSpanElement>(null);
 
   const [, drop] = useDrop({
     accept: MODULE_DRAG_TYPE,
-    hover(item: { index: number }, monitor) {
+    hover(item: { index: number; column: SectionColumn }, monitor) {
       const container = containerRef.current;
-      if (!container || item.index === index) {
+      // 只在同一栏位内排序，跨栏位靠「展示位置」切换
+      if (!container || item.column !== column || item.index === index) {
         return;
       }
       const rect = container.getBoundingClientRect();
@@ -154,7 +161,7 @@ const SortableModule: React.FC<{
 
   const [{ isDragging }, drag] = useDrag({
     type: MODULE_DRAG_TYPE,
-    item: { index },
+    item: { index, column },
     collect: monitor => ({ isDragging: monitor.isDragging() }),
   });
 
@@ -191,6 +198,12 @@ export const Drawer: React.FC<Props> = props => {
 
   const customSections = props.value?.customSections || [];
   const moduleOrder = normalizeModuleOrder(props.value);
+
+  /** 配置区按简历真实栏位分组展示，保证列表顺序和简历里的顺序一致 */
+  const COLUMN_GROUPS: { column: SectionColumn; title: string }[] = [
+    { column: 'basic', title: intl.formatMessage({ id: '左侧栏' }) },
+    { column: 'main', title: intl.formatMessage({ id: '右侧主栏' }) },
+  ];
 
   const builtinModules: ModuleMeta[] = useMemo(
     () => MODULES({ intl, titleNameMap: props.value?.titleNameMap }),
@@ -326,9 +339,19 @@ export const Drawer: React.FC<Props> = props => {
     });
   };
 
-  /** 分类级拖拽排序 */
-  const moveModule = (from: number, to: number) => {
-    props.onValueChange({ moduleOrder: arrayMove(moduleOrder, from, to) });
+  /** 某一栏位内的分类顺序 */
+  const columnModules = (column: SectionColumn) =>
+    moduleOrder.filter(key => getSectionColumn(props.value, key) === column);
+
+  /** 分类级拖拽排序：只在同一栏位内调整，顺序按「左栏在前、主栏在后」归一化 */
+  const moveModule = (column: SectionColumn, from: number, to: number) => {
+    const basic = columnModules('basic');
+    const main = columnModules('main');
+    if (column === 'basic') {
+      props.onValueChange({ moduleOrder: [...arrayMove(basic, from, to), ...main] });
+      return;
+    }
+    props.onValueChange({ moduleOrder: [...basic, ...arrayMove(main, from, to)] });
   };
 
   const addCustomSection = () => {
@@ -341,16 +364,42 @@ export const Drawer: React.FC<Props> = props => {
     };
     props.onValueChange({
       customSections: [...customSections, section],
-      moduleOrder: [...moduleOrder, customSectionKey(id)],
+      moduleOrder: [
+        ...moduleOrder.filter(
+          key => getSectionColumn(props.value, key) === 'basic'
+        ),
+        ...moduleOrder.filter(
+          key => getSectionColumn(props.value, key) === 'main'
+        ),
+        customSectionKey(id),
+      ],
     });
   };
 
   const updateCustomSection = (id: string, patch: Partial<CustomSection>) => {
-    updateCustomSections(
-      customSections.map(section =>
-        section.id === id ? { ...section, ...patch } : section
-      )
+    const next = customSections.map(section =>
+      section.id === id ? { ...section, ...patch } : section
     );
+    if (!patch.column) {
+      props.onValueChange({ customSections: next });
+      return;
+    }
+    // 切换展示位置后，把该分类移到目标栏位末尾，顺序才是可预期的
+    const key = customSectionKey(id);
+    const others = moduleOrder.filter(item => item !== key);
+    const basic = others.filter(
+      item => getSectionColumn(props.value, item) === 'basic'
+    );
+    const main = others.filter(
+      item => getSectionColumn(props.value, item) === 'main'
+    );
+    props.onValueChange({
+      customSections: next,
+      moduleOrder:
+        patch.column === 'basic'
+          ? [...basic, key, ...main]
+          : [...basic, ...main, key],
+    });
   };
 
   const removeCustomSection = (id: string) => {
@@ -456,6 +505,11 @@ export const Drawer: React.FC<Props> = props => {
                 meta.name
               )}
             </span>
+            {!values.length && (
+              <span className="item-empty">
+                <FormattedMessage id="暂无内容" />
+              </span>
+            )}
           </>
         }
       >
@@ -541,40 +595,68 @@ export const Drawer: React.FC<Props> = props => {
     <DndProvider backend={HTML5Backend}>
       <div className="module-list">
         {/* 头像与个人信息是简历头部，位置固定 */}
-        {HEADER_SECTION_KEYS.map(key => {
-          const meta = moduleMap[key];
-          if (!meta) {
-            return null;
-          }
-          return (
-            <div className="module-item module-item__fixed" key={key}>
-              <span
-                className="module-drag-handle module-drag-handle__fixed"
-                title={intl.formatMessage({ id: '位置固定' })}
-              >
-                <HolderOutlined />
-              </span>
-              <div className="module-body">{renderModuleDetail(meta)}</div>
-            </div>
-          );
-        })}
-        {moduleOrder.map((key, index) => {
-          let content: React.ReactNode = null;
-          if (isCustomSectionKey(key)) {
-            const section = getSection(parseCustomSectionId(key));
-            content = section ? renderCustomSectionDetail(section) : null;
-          } else {
+        <div className="module-group">
+          <div className="module-group-title">
+            <span>{intl.formatMessage({ id: '简历头部' })}</span>
+            <span className="module-group-hint">
+              {intl.formatMessage({ id: '位置固定' })}
+            </span>
+          </div>
+          {HEADER_SECTION_KEYS.map(key => {
             const meta = moduleMap[key];
-            if (meta) {
-              content = _.endsWith(key, 'List')
-                ? renderListModuleDetail(meta, _.get(props.value, key, []))
-                : renderModuleDetail(meta);
+            if (!meta) {
+              return null;
             }
-          }
+            return (
+              <div className="module-item module-item__fixed" key={key}>
+                <span
+                  className="module-drag-handle module-drag-handle__fixed"
+                  title={intl.formatMessage({ id: '位置固定' })}
+                >
+                  <HolderOutlined />
+                </span>
+                <div className="module-body">{renderModuleDetail(meta)}</div>
+              </div>
+            );
+          })}
+        </div>
+        {COLUMN_GROUPS.map(({ column, title }) => {
+          const keys = columnModules(column);
           return (
-            <SortableModule key={key} index={index} move={moveModule}>
-              {content}
-            </SortableModule>
+            <div className="module-group" key={column}>
+              <div className="module-group-title">
+                <span>{title}</span>
+                <span className="module-group-hint">
+                  {intl.formatMessage({ id: '同栏位内拖拽排序' })}
+                </span>
+              </div>
+              {keys.map((key, index) => {
+                let content: React.ReactNode = null;
+                if (isCustomSectionKey(key)) {
+                  const section = getSection(parseCustomSectionId(key));
+                  content = section
+                    ? renderCustomSectionDetail(section)
+                    : null;
+                } else {
+                  const meta = moduleMap[key];
+                  if (meta) {
+                    content = _.endsWith(key, 'List')
+                      ? renderListModuleDetail(meta, _.get(props.value, key, []))
+                      : renderModuleDetail(meta);
+                  }
+                }
+                return (
+                  <SortableModule
+                    key={key}
+                    index={index}
+                    column={column}
+                    move={(from, to) => moveModule(column, from, to)}
+                  >
+                    {content}
+                  </SortableModule>
+                );
+              })}
+            </div>
           );
         })}
         <Button
