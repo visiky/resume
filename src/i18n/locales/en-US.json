@@ -97,6 +97,7 @@
   "位置固定": "Fixed position",
   "拖拽排序": "Drag to sort",
   "拖动调整顺序，跨过分界线会切换左右栏": "Drag to reorder. Crossing the divider switches column.",
+  "拖动调整顺序，列表顺序就是简历从上到下的顺序": "Drag to reorder. The list order is the order on the resume, top to bottom.",
   "左栏 / 右栏分界": "left / right boundary",
   "暂无内容": "No content yet",
   "简历头部": "Resume header",

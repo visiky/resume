@@ -18,7 +18,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { getDefaultTitleNameMap } from '@/data/constant';
 import { Avatar } from '../../Avatar';
 import { buildCustomSectionNodes } from '../CustomSection';
-import { resolveSectionOrder } from '../layout';
+import { normalizeModuleOrder } from '../layout';
 import type { ResumeConfig, ThemeConfig } from '../../types';
 import './index.less';
 
@@ -365,14 +365,10 @@ export const Template2: React.FC<Props> = props => {
             />
           )}
         </div>
-        {resolveSectionOrder(value, 'basic').map(key => (
-          <React.Fragment key={key}>
-            {basicSections[key] ?? renderForeign(mainSections[key], 'main')}
-          </React.Fragment>
-        ))}
       </div>
       <div className="main-info">
-        {resolveSectionOrder(value, 'main').map(key => (
+        {/* 单栏顺序渲染：列表顺序即简历从上到下的顺序 */}
+        {normalizeModuleOrder(value).map(key => (
           <React.Fragment key={key}>
             {mainSections[key] ?? renderForeign(basicSections[key], 'basic')}
           </React.Fragment>

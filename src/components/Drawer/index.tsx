@@ -344,8 +344,15 @@ export const Drawer: React.FC<Props> = props => {
    * 分类级拖拽排序：列表顺序就是简历的渲染顺序（左栏在前、主栏在后）。
    * 拖过分界线即切换栏位，之后按落点位置排进目标栏。
    */
+  /** 模板 2 为单栏顺序排版，拖拽只改变顺序 */
+  const singleColumn = props.template === 'template2';
+
   const moveModule = (from: number, to: number) => {
     if (from === to) {
+      return;
+    }
+    if (singleColumn) {
+      props.onValueChange({ moduleOrder: arrayMove(moduleOrder, from, to) });
       return;
     }
     const basic = moduleOrder.filter(
@@ -417,17 +424,20 @@ export const Drawer: React.FC<Props> = props => {
       column: 'main',
       items: [],
     };
+    const nextOrder = singleColumn
+      ? [...moduleOrder, customSectionKey(id)]
+      : [
+          ...moduleOrder.filter(
+            key => getSectionColumn(props.value, key) === 'basic'
+          ),
+          ...moduleOrder.filter(
+            key => getSectionColumn(props.value, key) === 'main'
+          ),
+          customSectionKey(id),
+        ];
     props.onValueChange({
       customSections: [...customSections, section],
-      moduleOrder: [
-        ...moduleOrder.filter(
-          key => getSectionColumn(props.value, key) === 'basic'
-        ),
-        ...moduleOrder.filter(
-          key => getSectionColumn(props.value, key) === 'main'
-        ),
-        customSectionKey(id),
-      ],
+      moduleOrder: nextOrder,
     });
   };
 
@@ -668,7 +678,13 @@ export const Drawer: React.FC<Props> = props => {
           );
         })}
         <div className="module-list-hint">
-          <FormattedMessage id="拖动调整顺序，跨过分界线会切换左右栏" />
+          <FormattedMessage
+            id={
+              singleColumn
+                ? '拖动调整顺序，列表顺序就是简历从上到下的顺序'
+                : '拖动调整顺序，跨过分界线会切换左右栏'
+            }
+          />
         </div>
         {moduleOrder.map((key, index) => {
           let content: React.ReactNode = null;
@@ -685,7 +701,7 @@ export const Drawer: React.FC<Props> = props => {
           }
           return (
             <React.Fragment key={key}>
-              {index === basicKeys.length && (
+              {!singleColumn && index === basicKeys.length && (
                 <div className="module-boundary">
                   <span>
                     <FormattedMessage id="左栏 / 右栏分界" />
