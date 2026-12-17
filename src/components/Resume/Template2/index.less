@@ -214,6 +214,25 @@
     }
   }
 
+  // 单栏顺序排版：所有区块间距统一，跨栏分类与内置分类保持一致
+  .main-info {
+    > .section,
+    > .resume-section-foreign {
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    > *:not(:first-child) {
+      margin-top: 16px;
+    }
+
+    .resume-section-foreign > .section,
+    .resume-section-foreign > section {
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+  }
+
   // 非通用
   .main-info .section-project,
   .main-info .section-work-exp {
