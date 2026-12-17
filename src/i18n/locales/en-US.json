@@ -96,7 +96,7 @@
   "条目": "Item",
   "位置固定": "Fixed position",
   "拖拽排序": "Drag to sort",
-  "顺序即简历的阅读顺序，同栏位内拖动排序": "List order matches the resume. Drag to reorder within a column.",
+  "拖动调整顺序，跨过分界线会切换左右栏": "Drag to reorder. Crossing the divider switches column.",
   "左栏 / 右栏分界": "left / right boundary",
   "暂无内容": "No content yet",
   "简历头部": "Resume header",

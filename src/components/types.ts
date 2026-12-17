@@ -112,6 +112,9 @@ export type ResumeConfig = {
   /** 分类展示顺序，元素为内置分类 key 或 `custom:<id>` */
   moduleOrder?: string[];
 
+  /** 内置分类的展示栏位覆盖，未设置时用分类默认栏位 */
+  moduleColumns?: Record<string, SectionColumn>;
+
   template?: string;
 };
 

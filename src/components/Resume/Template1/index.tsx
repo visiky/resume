@@ -276,6 +276,13 @@ export const Template1: React.FC<Props> = props => {
     ...buildCustomSectionNodes(value, 'main', theme.color),
   };
 
+
+  /** 分类被拖到另一栏时，套一层标记类，便于样式收敛 */
+  const renderForeign = (node: React.ReactNode, from: 'basic' | 'main') =>
+    node ? (
+      <div className={`resume-section-foreign resume-section-foreign--from-${from}`}>{node}</div>
+    ) : null;
+
   return (
     <div className="template1-resume resume-content">
       <div className="basic-info">
@@ -360,12 +367,16 @@ export const Template1: React.FC<Props> = props => {
           </div>
         </div>
         {resolveSectionOrder(value, 'basic').map(key => (
-          <React.Fragment key={key}>{basicSections[key]}</React.Fragment>
+          <React.Fragment key={key}>
+            {basicSections[key] ?? renderForeign(mainSections[key], 'main')}
+          </React.Fragment>
         ))}
       </div>
       <div className="main-info">
         {resolveSectionOrder(value, 'main').map(key => (
-          <React.Fragment key={key}>{mainSections[key]}</React.Fragment>
+          <React.Fragment key={key}>
+            {mainSections[key] ?? renderForeign(basicSections[key], 'basic')}
+          </React.Fragment>
         ))}
       </div>
     </div>

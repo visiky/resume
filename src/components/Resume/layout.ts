@@ -58,6 +58,10 @@ export function getSectionColumn(
     const section = (config?.customSections || []).find(item => item.id === id);
     return section?.column === 'basic' ? 'basic' : 'main';
   }
+  const override = config?.moduleColumns?.[key];
+  if (override === 'basic' || override === 'main') {
+    return override;
+  }
   return getBuiltinSectionColumn(key);
 }
 

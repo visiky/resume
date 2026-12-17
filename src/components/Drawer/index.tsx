@@ -38,7 +38,12 @@ import {
   parseCustomSectionId,
   HEADER_SECTION_KEYS,
 } from '../Resume/layout';
-import type { CustomSection, ResumeConfig, ThemeConfig } from '../types';
+import type {
+  CustomSection,
+  ResumeConfig,
+  SectionColumn,
+  ThemeConfig,
+} from '../types';
 import { ConfigTheme } from './ConfigTheme';
 import { Templates } from './Templates';
 import './index.less';
@@ -336,30 +341,71 @@ export const Drawer: React.FC<Props> = props => {
    * 排序结果按「左栏在前、主栏在后」归一化
    */
   /**
-   * 分类级拖拽排序：列表就是阅读顺序（左栏在前、主栏在后），
-   * 分类所属栏位由模板决定，所以拖动只在本栏位内生效，跨到分界线处会停住
+   * 分类级拖拽排序：列表顺序就是简历的渲染顺序（左栏在前、主栏在后）。
+   * 拖过分界线即切换栏位，之后按落点位置排进目标栏。
    */
   const moveModule = (from: number, to: number) => {
+    if (from === to) {
+      return;
+    }
     const basic = moduleOrder.filter(
       key => getSectionColumn(props.value, key) === 'basic'
     );
     const main = moduleOrder.filter(
       key => getSectionColumn(props.value, key) === 'main'
     );
-    const inBasic = from < basic.length;
-    const block = inBasic ? basic : main;
-    const offset = inBasic ? 0 : basic.length;
-    const localFrom = from - offset;
-    const localTo = Math.min(
-      Math.max(to - offset, 0),
-      Math.max(block.length - 1, 0)
-    );
-    if (localFrom === localTo || localFrom < 0) {
+    const movedKey = moduleOrder[from];
+    if (!movedKey) {
       return;
     }
-    const nextBlock = arrayMove(block, localFrom, localTo);
+    const targetColumn: SectionColumn = to < basic.length ? 'basic' : 'main';
+
+    const insertAt = (block: string[], key: string, index: number) => {
+      const rest = block.filter(item => item !== key);
+      const pos = Math.min(Math.max(index, 0), rest.length);
+      rest.splice(pos, 0, key);
+      return rest;
+    };
+
+    let nextBasic: string[];
+    let nextMain: string[];
+    if (targetColumn === 'basic') {
+      const localTo = Math.min(to, Math.max(basic.length - 1, 0));
+      nextBasic =
+        from < basic.length
+          ? arrayMove(basic, from, localTo)
+          : insertAt(basic, movedKey, localTo);
+      nextMain = main.filter(item => item !== movedKey);
+    } else {
+      const localTo = to - basic.length;
+      nextMain =
+        from >= basic.length
+          ? arrayMove(main, from - basic.length, localTo)
+          : insertAt(main, movedKey, localTo);
+      nextBasic = basic.filter(item => item !== movedKey);
+    }
+
+    const patch: Partial<ResumeConfig> = {};
+    const currentColumn = getSectionColumn(props.value, movedKey);
+    if (currentColumn !== targetColumn) {
+      if (isCustomSectionKey(movedKey)) {
+        const movedId = parseCustomSectionId(movedKey);
+        patch.customSections = customSections.map(section =>
+          section.id === movedId
+            ? { ...section, column: targetColumn }
+            : section
+        );
+      } else {
+        patch.moduleColumns = {
+          ...(props.value.moduleColumns || {}),
+          [movedKey]: targetColumn,
+        };
+      }
+    }
+
     props.onValueChange({
-      moduleOrder: inBasic ? [...nextBlock, ...main] : [...basic, ...nextBlock],
+      ...patch,
+      moduleOrder: [...nextBasic, ...nextMain],
     });
   };
 
@@ -622,7 +668,7 @@ export const Drawer: React.FC<Props> = props => {
           );
         })}
         <div className="module-list-hint">
-          <FormattedMessage id="顺序即简历的阅读顺序，同栏位内拖动排序" />
+          <FormattedMessage id="拖动调整顺序，跨过分界线会切换左右栏" />
         </div>
         {moduleOrder.map((key, index) => {
           let content: React.ReactNode = null;

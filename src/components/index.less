@@ -105,3 +105,38 @@ body {
     display: none !important;
   }
 }
+
+// 分类被拖到另一栏时，沿用原内容结构但收敛标题形态，避免窄栏溢出
+.basic-info .resume-section-foreign--from-main {
+  section .section-header {
+    img {
+      display: none;
+    }
+
+    h1 {
+      width: auto !important;
+      max-width: 100%;
+      margin-left: 0 !important;
+      padding: 0 !important;
+      background: transparent !important;
+      color: inherit !important;
+      font-size: 16px !important;
+      line-height: 1.5 !important;
+      white-space: normal;
+
+      &::before,
+      &::after {
+        display: none !important;
+      }
+    }
+  }
+}
+
+.main-info .resume-section-foreign--from-basic {
+  margin-bottom: 16px;
+}
+
+// 模板 3 的丝带标题在右栏时，给卡片顶部留出丝带高度
+.main-info .resume-section-foreign--from-basic .ant-card.section {
+  padding-top: 28px;
+}
